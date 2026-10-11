@@ -1,0 +1,20 @@
+[package]
+name = "ee-wesl"
+version = "0.1.1"
+edition = "2024"
+license = "MIT"
+description = "EmptyEngine's WESL linker: wesl-rs with the editor's asset sources mounted as packages."
+publish = false
+
+[dependencies]
+wesl = "=0.6.0"
+# Only for the SyntaxNode trait, which wesl does not re-export.
+wgsl-parse = "=0.6.0"
+naga = { version = "28.0.0", features = ["wgsl-in"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

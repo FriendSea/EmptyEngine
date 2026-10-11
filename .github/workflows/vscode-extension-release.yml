@@ -14,6 +14,10 @@ on:
 permissions:
   contents: write
 
+# .vsix の中身を決めるパス（リポジトリ基準）。再公開の検査とリリースノートの絞り込みで共有する。
+env:
+  WATCH_PATHS: vscode-extension Core/EmptyEngine.Host Core/EmptyEngine.Core/RuntimeLink/SceneWire.cs
+
 jobs:
   package:
     runs-on: ubuntu-latest
@@ -53,7 +57,7 @@ jobs:
         env:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
-          watch=(vscode-extension Core/EmptyEngine.Host Core/EmptyEngine.Core/RuntimeLink/SceneWire.cs)
+          read -ra watch <<< "$WATCH_PATHS"
 
           for path in "${watch[@]}"; do
             if [ ! -e "$path" ]; then
@@ -91,6 +95,54 @@ jobs:
           path: vscode-extension/dist/*.vsix
           if-no-files-found: error
 
+      # --generate-notes はリポジトリ全体の PR を並べるので、.vsix に入るパスを触った PR だけを自前で拾う。
+      # pathspec をリポジトリ基準にするため、ルートで実行する。
+      - name: Write release notes
+        if: ${{ !inputs.dry_run }}
+        working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          read -ra watch <<< "$WATCH_PATHS"
+          notes="$RUNNER_TEMP/release-notes.md"
+
+          prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude "$TAG" HEAD 2>/dev/null || true)
+          range="${prev:+$prev..}HEAD"
+
+          declare -A seen
+          lines=()
+          while read -r sha; do
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/pulls" \
+              --jq '[.[] | select(.merged_at != null)][0] | select(. != null) | "\(.number) * \(.title) by @\(.user.login) in \(.html_url)"')
+            if [ -n "$pr" ]; then
+              key="pr-${pr%% *}"
+              line="${pr#* }"
+            else
+              # PR を経ずに push されたコミットは、コミットそのものを載せる。
+              key="$sha"
+              line="* $(git log -1 --format=%s "$sha") ($sha)"
+            fi
+            if [ -z "${seen[$key]:-}" ]; then
+              seen[$key]=1
+              lines+=("$line")
+            fi
+          done < <(git log --reverse --no-merges --format=%H "$range" -- "${watch[@]}")
+
+          {
+            echo "## What's Changed"
+            if [ "${#lines[@]}" -eq 0 ]; then
+              echo "No changes to the extension or Host."
+            else
+              printf '%s\n' "${lines[@]}"
+            fi
+            if [ -n "$prev" ]; then
+              echo
+              echo "**Full Changelog**: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$prev...$TAG"
+            fi
+          } > "$notes"
+          cat "$notes"
+
       # タグが今回のコミットを指すよう、--target を指定する。
       - name: Tag and upload to Release
         if: ${{ !inputs.dry_run }}
@@ -99,5 +151,5 @@ jobs:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
           gh release view "$TAG" >/dev/null 2>&1 \
-            || gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+            || gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
           gh release upload "$TAG" dist/*.vsix --clobber

@@ -58,6 +58,7 @@ There are also editor-only modules and modules used at build time.
 | Module | Contents |
 |---|---|
 | [SceneSource.Editor](EmptyEngine.SceneSource.Editor/README.md) | Importers for JSON scenes, prefabs, and assets |
+| [Wesl.Editor](EmptyEngine.Wesl.Editor/README.md) | WESL shader importer for WebGpu (WGSL with `import`) |
 | [Generators](EmptyEngine.Generators/README.md) | Source generator for `[ResolveAsset]` |
 | [Serialization.Generator](EmptyEngine.Serialization.Generator/README.md) | Source generator for serialization and deserialization code |
 | [TypeCatalog](EmptyEngine.TypeCatalog/README.md) | Generation of the type catalog read by the editor |

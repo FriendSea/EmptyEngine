@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\EmptyEngine.Core\EmptyEngine.Core.csproj" />
+    <ProjectReference Include="..\..\Core\EmptyEngine.Editor\EmptyEngine.Editor.csproj" />
+    <ProjectReference Include="..\EmptyEngine.WebGpu\EmptyEngine.WebGpu.csproj" />
+    <ProjectReference Include="..\EmptyEngine.WebGpu.Editor\EmptyEngine.WebGpu.Editor.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ホスト別の WESL リンカー（tools/wesl のクレート）を埋め込む。まだビルドしていないホストの分は埋め込まず、使う時点でその旨を伝える。 -->
+    <EmbeddedResource Include="tools\wesl\win-x64\ee-wesl.exe"
+                      LogicalName="EmptyEngine.Wesl.Editor.ee-wesl.win-x64.exe" />
+    <EmbeddedResource Include="tools\wesl\osx-arm64\ee-wesl"
+                      LogicalName="EmptyEngine.Wesl.Editor.ee-wesl.osx-arm64"
+                      Condition="Exists('tools\wesl\osx-arm64\ee-wesl')" />
+    <!-- 埋め込んだリンカーが含む wesl-rs と naga のライセンスを梱包する。 -->
+    <None Include="tools\wesl\LICENSE-MIT;tools\wesl\LICENSE-APACHE"
+          Pack="true"
+          PackagePath="licenses\wesl\" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EmptyEngine.Wesl.Tests" />
+  </ItemGroup>
+
+</Project>

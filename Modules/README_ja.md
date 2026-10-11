@@ -58,6 +58,7 @@ EmptyEngine.Serialization/EmptyEngine.Worldが提供するシリアライザは�
 | モジュール | 内容 |
 |---|---|
 | [SceneSource.Editor](EmptyEngine.SceneSource.Editor/README.md) | JSONのシーン・プレハブ・アセットのインポータ |
+| [Wesl.Editor](EmptyEngine.Wesl.Editor/README.md) | WebGpu向けのWESLシェーダ（`import`の使えるWGSL）のインポータ |
 | [Generators](EmptyEngine.Generators/README.md) | `[ResolveAsset]`のソースジェネレータ |
 | [Serialization.Generator](EmptyEngine.Serialization.Generator/README.md) | シリアライズ・復元コードのソースジェネレータ |
 | [TypeCatalog](EmptyEngine.TypeCatalog/README.md) | エディタが読む型カタログの生成 |

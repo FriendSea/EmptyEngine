@@ -21,6 +21,7 @@
     <InternalsVisibleTo Include="EmptyEngine.Audio.Tests" />
     <InternalsVisibleTo Include="EmptyEngine.Serialization.Tests" />
     <InternalsVisibleTo Include="EmptyEngine.WebGpu.Tests" />
+    <InternalsVisibleTo Include="EmptyEngine.Wesl.Tests" />
   </ItemGroup>
 
   <ItemGroup>

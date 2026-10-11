@@ -46,6 +46,8 @@
     <Project Path="Modules/EmptyEngine.WebGpu.Editor/EmptyEngine.WebGpu.Editor.csproj" />
     <Project Path="Modules/EmptyEngine.WebGpu.Tests/EmptyEngine.WebGpu.Tests.csproj" />
     <Project Path="Modules/EmptyEngine.WebGpu/EmptyEngine.WebGpu.csproj" />
+    <Project Path="Modules/EmptyEngine.Wesl.Editor/EmptyEngine.Wesl.Editor.csproj" />
+    <Project Path="Modules/EmptyEngine.Wesl.Tests/EmptyEngine.Wesl.Tests.csproj" />
     <Project Path="Modules/EmptyEngine.Windowing.Tests/EmptyEngine.Windowing.Tests.csproj" />
     <Project Path="Modules/EmptyEngine.Windowing/EmptyEngine.Windowing.csproj" />
     <Project Path="Modules/EmptyEngine.World.Editor/EmptyEngine.World.Editor.csproj" />
