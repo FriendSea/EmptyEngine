@@ -166,6 +166,18 @@ internal static class EditorWebRunner
                 ? Results.Ok(new { sceneId, unloaded = true })
                 : Results.NotFound(new { error = $"Loaded scene instance '{sceneId}' was not found." });
         }).DisableAntiforgery();
+
+        // 取り込みが終わるまで応答を返さない。
+        routes.MapPost("/api/editor/reimport", async (CancellationToken cancellationToken) =>
+        {
+            // 値を返す async ラムダは InvokeAsync<T>(Func<T>) に解決され、取り込みを待たずに戻ってしまう。
+            AssetReimportSummary? summary = null;
+            Func<Task> reimport = async () => summary = await viewModel.ReimportAllAssetsAsync(cancellationToken);
+            await dispatcher.InvokeAsync(reimport);
+            return summary is null
+                ? Results.Conflict(new { error = "Reimport is not available while playing or while another reimport is running." })
+                : Results.Ok(summary);
+        }).DisableAntiforgery();
     }
 
     /// <summary>ヒエラルキーを読み取り専用の JSON で覗く受け口</summary>
