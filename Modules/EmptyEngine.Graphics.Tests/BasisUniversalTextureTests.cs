@@ -21,7 +21,8 @@ public sealed class BasisUniversalTextureTests
         {
             Width = 5,
             Height = 3,
-            Format = TexturePixelFormat.BasisUniversalKtx2,
+            Format = TexturePixelFormat.Rgba8Unorm,
+            Encoding = TextureDataEncoding.BasisUniversalKtx2,
             Pixels = new TestBinary(ktx2),
         };
 
@@ -39,7 +40,8 @@ public sealed class BasisUniversalTextureTests
         {
             Width = 5,
             Height = 3,
-            Format = TexturePixelFormat.BasisUniversalKtx2,
+            Format = TexturePixelFormat.Rgba8Unorm,
+            Encoding = TextureDataEncoding.BasisUniversalKtx2,
             Pixels = new TestBinary(TextureEncoding.EncodeBasisUniversal(image)),
         };
 

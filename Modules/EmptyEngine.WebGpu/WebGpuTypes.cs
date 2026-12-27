@@ -92,7 +92,7 @@ public enum CompareFunction { Undefined = 0, Never = 1, Less = 2, Equal = 3, Les
 public enum TextureAspect { All = 1, StencilOnly = 2, DepthOnly = 3 }
 public enum FeatureName { Undefined = 0, DepthClipControl = 1, Depth32FloatStencil8 = 2, TimestampQuery = 3, TextureCompressionBC = 4, TextureCompressionETC2 = 5, TextureCompressionASTC = 6 }
 
-public enum TextureFormat { Undefined = 0, Rgba8Unorm = 18, Bgra8Unorm = 23, Depth16Unorm = 39, Depth24Plus = 40, Depth24PlusStencil8 = 41, Depth32Float = 42, BC7RgbaUnorm = 56, ETC2Rgba8Unorm = 62, ASTC4x4Unorm = 68 }
+public enum TextureFormat { Undefined = 0, R16Float = 7, Rg16Float = 17, Rgba8Unorm = 18, Bgra8Unorm = 23, Depth16Unorm = 39, Depth24Plus = 40, Depth24PlusStencil8 = 41, Depth32Float = 42, BC7RgbaUnorm = 56, ETC2Rgba8Unorm = 62, ASTC4x4Unorm = 68 }
 public enum StencilOperation { Keep = 1, Zero = 2, Replace = 3, Invert = 4, IncrementClamp = 5, DecrementClamp = 6, IncrementWrap = 7, DecrementWrap = 8 }
 #endregion
 

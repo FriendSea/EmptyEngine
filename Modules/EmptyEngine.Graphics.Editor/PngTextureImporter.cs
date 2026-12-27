@@ -26,7 +26,8 @@ public sealed class PngTextureImporter(ISchemaSource schemas) : IAssetImporter
         {
             Width = width,
             Height = height,
-            Format = TexturePixelFormat.BasisUniversalKtx2,
+            Format = TexturePixelFormat.Rgba8Unorm,
+            Encoding = TextureDataEncoding.BasisUniversalKtx2,
             Pixels = new FileAssetBinary(stagingPath),
         };
 

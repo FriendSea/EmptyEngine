@@ -43,7 +43,7 @@ public static unsafe class SpriteRenderSupport
             TextureCompressionFamily.Etc2 => BasisTranscodeTarget.Etc2Rgba8,
             _ => BasisTranscodeTarget.Rgba8,
         };
-        TranscodedTexture? transcoded = asset.Format == TexturePixelFormat.BasisUniversalKtx2
+        TranscodedTexture? transcoded = asset.Encoding == TextureDataEncoding.BasisUniversalKtx2
             ? asset.Transcode(basisTarget)
             : null;
 
@@ -55,7 +55,7 @@ public static unsafe class SpriteRenderSupport
                 BasisTranscodeTarget.Etc2Rgba8 => TextureFormat.ETC2Rgba8Unorm,
                 _ => TextureFormat.Rgba8Unorm,
             }
-            : TextureFormat.Rgba8Unorm;
+            : ToTextureFormat(asset.Format);
 
         var textureDescriptor = new TextureDescriptor
         {
@@ -68,6 +68,15 @@ public static unsafe class SpriteRenderSupport
         };
         Texture* texture = WGPU.wgpuDeviceCreateTexture(context.Device, &textureDescriptor);
 
+        WritePixels(in context, texture, asset, transcoded);
+        return texture;
+    }
+
+    /// <summary>アセットの今のピクセル本体の、作成済みテクスチャへの転送</summary>
+    /// <param name="transcoded">圧縮テクスチャを変換した結果（非圧縮なら <c>null</c>）</param>
+    internal static void WritePixels(
+        in RenderContext context, Texture* texture, TextureAsset asset, TranscodedTexture? transcoded = null)
+    {
         byte[]? convertedPixels = transcoded?.Pixels;
         long length = convertedPixels?.Length ?? asset.Pixels.Length;
 
@@ -86,7 +95,7 @@ public static unsafe class SpriteRenderSupport
 
             (uint bytesPerRow, uint rowsPerImage) = transcoded is { } basis
                 ? (basis.BytesPerRow, basis.RowsPerImage)
-                : ((uint)(asset.Width * 4), (uint)asset.Height);
+                : ((uint)(asset.Width * TextureAsset.BytesPerPixel(asset.Format)), (uint)asset.Height);
             var destination = new ImageCopyTexture
             {
                 Texture = texture,
@@ -102,9 +111,17 @@ public static unsafe class SpriteRenderSupport
         {
             NativeMemory.Free(buffer);
         }
-
-        return texture;
     }
+
+    /// <summary>非圧縮のピクセル形式に対応する GPU の形式</summary>
+    internal static TextureFormat ToTextureFormat(TexturePixelFormat format) => format switch
+    {
+        TexturePixelFormat.Rgba8Unorm => TextureFormat.Rgba8Unorm,
+        TexturePixelFormat.R16Float => TextureFormat.R16Float,
+        TexturePixelFormat.Rg16Float => TextureFormat.Rg16Float,
+        _ => throw new InvalidDataException(
+            $"Unknown texture pixel format '{format}'. The texture may have been imported by an older version; reimport it."),
+    };
 
     /// <summary>通常のアルファ合成のブレンド成分</summary>
     public static (BlendComponent Color, BlendComponent Alpha) AlphaBlend => (

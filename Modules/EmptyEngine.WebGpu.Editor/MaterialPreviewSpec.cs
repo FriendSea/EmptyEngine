@@ -71,7 +71,7 @@ internal sealed record MaterialPreviewSpec(
         return buffer;
     }
 
-    /// <summary>テクスチャアセットの RGBA8 のピクセル（テクスチャでない・本体が無いなら <c>null</c>）</summary>
+    /// <summary>テクスチャアセットの RGBA8 のピクセル（テクスチャでない・本体が無い・RGBA8 でないなら <c>null</c>）</summary>
     public static (int Width, int Height, byte[] Pixels)? ReadPixels(AuthoringObject? texture)
     {
         if (texture is not { TypeName: TextureAssetTypeId }) return null;
@@ -81,13 +81,14 @@ internal sealed record MaterialPreviewSpec(
         {
             Width = (int)(texture.Data.Get("Width")?.Integer ?? 0),
             Height = (int)(texture.Data.Get("Height")?.Integer ?? 0),
-            Format = (TexturePixelFormat)(texture.Data.Get("Format")?.Integer ?? 0),
+            Format = (TexturePixelFormat)(texture.Data.Get("Format")?.Integer ?? (long)TexturePixelFormat.Rgba8Unorm),
+            Encoding = (TextureDataEncoding)(texture.Data.Get("Encoding")?.Integer ?? 0),
             Pixels = binary,
         };
-        if (asset.Width <= 0 || asset.Height <= 0) return null;
+        if (asset.Width <= 0 || asset.Height <= 0 || asset.Format != TexturePixelFormat.Rgba8Unorm) return null;
 
         byte[] pixels;
-        if (asset.Format == TexturePixelFormat.BasisUniversalKtx2)
+        if (asset.Encoding == TextureDataEncoding.BasisUniversalKtx2)
         {
             pixels = asset.Transcode(BasisTranscodeTarget.Rgba8).Pixels;
         }

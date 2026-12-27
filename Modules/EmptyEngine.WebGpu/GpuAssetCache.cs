@@ -16,6 +16,7 @@ public sealed unsafe class GpuAssetCache : IDisposable
         public Texture* Texture;
         public TextureView* View;
         public int Count;
+        public int Version;
     }
 
     private sealed class PipelineEntry
@@ -56,8 +57,21 @@ public sealed unsafe class GpuAssetCache : IDisposable
 
         Texture* texture = SpriteRenderSupport.CreateTexture(in context, asset);
         TextureView* view = WGPU.wgpuTextureCreateView(texture, null);
-        _textures[asset] = new TextureEntry { Texture = texture, View = view, Count = 1 };
+        _textures[asset] = new TextureEntry { Texture = texture, View = view, Count = 1, Version = asset.Version };
         return view;
+    }
+
+    /// <summary>転送した後に CPU 側で書き換えられたテクスチャの再転送</summary>
+    /// <remarks>レンダラーがフレームの頭で 1 回呼ぶ。大きさと形式は変わらないので、bind group はそのまま使える。</remarks>
+    internal void UploadRewrittenTextures(in RenderContext context)
+    {
+        foreach ((TextureAsset asset, TextureEntry entry) in _textures)
+        {
+            if (entry.Version == asset.Version) continue;
+
+            SpriteRenderSupport.WritePixels(in context, entry.Texture, asset);
+            entry.Version = asset.Version;
+        }
     }
 
     /// <summary>借りていたテクスチャの返却</summary>

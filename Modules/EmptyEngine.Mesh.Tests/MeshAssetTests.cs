@@ -38,10 +38,11 @@ public sealed class MeshAssetTests
                 [
                     new MeshMaterial { EmbeddedTexture = 1 },
                     new MeshMaterial(),
+                    new MeshMaterial { EmbeddedTexture = 0 },
                 ],
                 EmbeddedTextures =
                 [
-                    new MeshEmbeddedTexture { Width = 4, Height = 4, Format = TexturePixelFormat.BasisUniversalKtx2, Offset = 0, Length = texture0.Length },
+                    new MeshEmbeddedTexture { Width = 4, Height = 4, Format = TexturePixelFormat.Rgba8Unorm, Encoding = TextureDataEncoding.BasisUniversalKtx2, Offset = 0, Length = texture0.Length },
                     new MeshEmbeddedTexture { Width = 8, Height = 8, Format = TexturePixelFormat.Rgba8Unorm, Offset = texture0.Length, Length = texture1.Length },
                 ],
                 Vertices = new FileAssetBinary(verticesFile),
@@ -60,19 +61,21 @@ public sealed class MeshAssetTests
             Assert.NotNull(actual);
             Assert.Equal(3, actual!.VertexCount);
             Assert.Single(actual.Subsets);
-            Assert.Equal(2, actual.Materials.Length);
+            Assert.Equal(3, actual.Materials.Length);
 
             Assert.Equal(vertices, ReadAll(actual.Vertices));
             Assert.Equal(indices, ReadAll(actual.Indices));
 
-            Assert.Equal(2, actual.ResolvedTextures.Count);
+            Assert.Equal(3, actual.ResolvedTextures.Count);
             TextureAsset? embedded = actual.ResolvedTextures[0];
             Assert.NotNull(embedded);
             Assert.Equal(8, embedded!.Width);
             Assert.Equal(TexturePixelFormat.Rgba8Unorm, embedded.Format);
+            Assert.Equal(TextureDataEncoding.Raw, embedded.Encoding);
             Assert.Equal(texture1.Length, embedded.Pixels.Length);
             Assert.Equal(texture1, ReadAll(embedded.Pixels));
             Assert.Null(actual.ResolvedTextures[1]);
+            Assert.Equal(TextureDataEncoding.BasisUniversalKtx2, actual.ResolvedTextures[2]!.Encoding);
         }
         finally
         {
