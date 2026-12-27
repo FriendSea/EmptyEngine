@@ -9,6 +9,13 @@ Graphics resource definitions independent of any rendering API. It contains `Col
 TranscodedTexture pixels = texture.Transcode(BasisTranscodeTarget.Bc7);
 ```
 
+Textures whose pixels are rewritten at run time are made with `CreateWritable`. The renderer uploads the new pixels on the next frame.
+
+```cs
+TextureAsset map = TextureAsset.CreateWritable(128, 64, TexturePixelFormat.R16Float);
+map.SetPixels(MemoryMarshal.AsBytes<Half>(values));
+```
+
 ## Attribution in distributed games
 
 Depending on the platforms you build for, include the copyright notices and license texts of the following libraries in your game's credits or in a bundled text file.

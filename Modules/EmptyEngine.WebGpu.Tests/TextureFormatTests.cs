@@ -13,9 +13,14 @@ public sealed class TextureFormatTests
     // TextureDataEncoding を分ける前の圧縮テクスチャが持っていた値
     private const TexturePixelFormat LegacyBasisUniversal = (TexturePixelFormat)2;
 
+    /// <summary>どの形式にも GPU の形式とピクセルの大きさがある</summary>
     [Fact]
-    public void Rgba8_maps_to_the_gpu_format()
-        => Assert.Equal(TextureFormat.Rgba8Unorm, SpriteRenderSupport.ToTextureFormat(TexturePixelFormat.Rgba8Unorm));
+    public void Every_pixel_format_maps_to_a_gpu_format_of_the_same_name()
+        => Assert.All(Enum.GetValues<TexturePixelFormat>(), format =>
+        {
+            Assert.Equal(format.ToString(), SpriteRenderSupport.ToTextureFormat(format).ToString());
+            Assert.True(TextureAsset.BytesPerPixel(format) > 0);
+        });
 
     /// <summary>古い取り込み結果を RGBA8 として読まない</summary>
     [Fact]
@@ -27,6 +32,8 @@ public sealed class TextureFormatTests
     {
         Assert.Equal(new byte[8], Preview(TexturePixelFormat.Rgba8Unorm)?.Pixels);
         Assert.Null(Preview(LegacyBasisUniversal));
+        // 1 ピクセルの大きさは RGBA8 と同じでも、色としては読まない。
+        Assert.Null(Preview(TexturePixelFormat.Rg16Float));
     }
 
     private static (int Width, int Height, byte[] Pixels)? Preview(TexturePixelFormat format)

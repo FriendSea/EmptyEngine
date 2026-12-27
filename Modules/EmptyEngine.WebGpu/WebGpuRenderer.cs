@@ -296,6 +296,7 @@ internal sealed unsafe class WebGpuRenderer : IDisposable
             TargetFormat = _format,
             DepthFormat = DepthFormat,
         };
+        _assets.UploadRewrittenTextures(in context);
         Classify(world, worldProjection);
 
         _opaqueEntries.Sort(RenderQueueOrder.Instance);

@@ -68,6 +68,15 @@ public static unsafe class SpriteRenderSupport
         };
         Texture* texture = WGPU.wgpuDeviceCreateTexture(context.Device, &textureDescriptor);
 
+        WritePixels(in context, texture, asset, transcoded);
+        return texture;
+    }
+
+    /// <summary>アセットの今のピクセル本体の、作成済みテクスチャへの転送</summary>
+    /// <param name="transcoded">圧縮テクスチャを変換した結果（非圧縮なら <c>null</c>）</param>
+    internal static void WritePixels(
+        in RenderContext context, Texture* texture, TextureAsset asset, TranscodedTexture? transcoded = null)
+    {
         byte[]? convertedPixels = transcoded?.Pixels;
         long length = convertedPixels?.Length ?? asset.Pixels.Length;
 
@@ -86,7 +95,7 @@ public static unsafe class SpriteRenderSupport
 
             (uint bytesPerRow, uint rowsPerImage) = transcoded is { } basis
                 ? (basis.BytesPerRow, basis.RowsPerImage)
-                : ((uint)(asset.Width * 4), (uint)asset.Height);
+                : ((uint)(asset.Width * TextureAsset.BytesPerPixel(asset.Format)), (uint)asset.Height);
             var destination = new ImageCopyTexture
             {
                 Texture = texture,
@@ -102,14 +111,14 @@ public static unsafe class SpriteRenderSupport
         {
             NativeMemory.Free(buffer);
         }
-
-        return texture;
     }
 
     /// <summary>非圧縮のピクセル形式に対応する GPU の形式</summary>
     internal static TextureFormat ToTextureFormat(TexturePixelFormat format) => format switch
     {
         TexturePixelFormat.Rgba8Unorm => TextureFormat.Rgba8Unorm,
+        TexturePixelFormat.R16Float => TextureFormat.R16Float,
+        TexturePixelFormat.Rg16Float => TextureFormat.Rg16Float,
         _ => throw new InvalidDataException(
             $"Unknown texture pixel format '{format}'. The texture may have been imported by an older version; reimport it."),
     };
