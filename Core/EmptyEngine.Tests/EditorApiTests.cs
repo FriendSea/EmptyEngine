@@ -44,6 +44,7 @@ public sealed class EditorApiTests
             [
                 "/api/editor/hierarchy",
                 "/api/editor/play-mode",
+                "/api/editor/reimport",
                 "/api/editor/scenes",
                 "/api/editor/scenes/{sceneId}",
                 "/api/editor/select-asset",
@@ -64,6 +65,33 @@ public sealed class EditorApiTests
         // 画面は根の下を丸ごと拾う経路を持つので、API 本体が食われていないことを見る。
         HttpResponseMessage hierarchy = await http.GetAsync("/api/editor/hierarchy");
         Assert.Equal("application/json", hierarchy.Content.Headers.ContentType?.MediaType);
+
+        await app.StopAsync();
+    }
+
+    /// <summary>取り込みが終わってから結果を返す</summary>
+    [Fact]
+    public async Task Reimport_responds_after_the_import_finishes()
+    {
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
+        EditorWebRunner.AddEditorApi(builder.Services);
+        await using WebApplication app = builder.Build();
+        app.Urls.Add("http://127.0.0.1:0");
+
+        using var dispatcher = new EditorDispatcher(NullLogger<EditorDispatcher>.Instance);
+        EditorViewModel editor = EditorFixture.NewEditor();
+        EditorWebRunner.MapEditorApi(
+            app, editor, dispatcher, new AssetCatalog(), new HierarchyApi(editor));
+
+        await app.StartAsync();
+        using var http = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+        HttpResponseMessage response = await http.PostAsync("/api/editor/reimport", null);
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
+        AssetReimportSummary? summary = await response.Content.ReadFromJsonAsync<AssetReimportSummary>(JsonOptions);
+        Assert.Equal(0, summary?.Failed);
+        Assert.False(await dispatcher.InvokeAsync(() => editor.IsReimportingAll));
 
         await app.StopAsync();
     }

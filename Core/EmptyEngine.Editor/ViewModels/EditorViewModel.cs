@@ -18,6 +18,12 @@ public sealed record AssetCandidate(string DisplayName, AssetKey Key);
 /// <summary>現在のヒエラルキーにロードされているシーンインスタンス</summary>
 public sealed record LoadedSceneInfo(string SceneId, string Name, string AssetKey, string DisplayPath);
 
+/// <summary>全アセット再インポートの結果</summary>
+/// <param name="Succeeded">取り込めたソースの数</param>
+/// <param name="Failed">取り込めなかったソースの数</param>
+/// <param name="Errors">取り込めなかったソースごとのメッセージ</param>
+public sealed record AssetReimportSummary(int Succeeded, int Failed, IReadOnlyList<string> Errors);
+
 /// <summary>ランタイムへ渡す権威ツリー 1 本ぶん</summary>
 /// <param name="Roots">送るツリー</param>
 /// <param name="Resend">直前に送ったものと同じ内容でも送り直すか（ロードは中身が同じでも積み直させる）</param>
@@ -46,6 +52,7 @@ public sealed class EditorViewModel : ViewModelBase, IAsyncDisposable
     private Func<int>? _editSequence;
     private int _pickerSuspendDepth;
     private bool _isPlaying;
+    private bool _isReimportingAll;
     private bool _initialLoadPending;
     private List<HierarchyNode>? _editSnapshot;
     private readonly HashSet<string> _dirtySceneIds = new(StringComparer.Ordinal);
@@ -156,6 +163,7 @@ public sealed class EditorViewModel : ViewModelBase, IAsyncDisposable
         _history.Enabled = !playing;
         Asset.IsPlaying = playing;
         OnPropertyChanged(nameof(CanSaveScene));
+        OnPropertyChanged(nameof(CanReimportAll));
         OnPropertyChanged(nameof(CanExtractPrefab));
 
         if (playing)
@@ -495,6 +503,45 @@ public sealed class EditorViewModel : ViewModelBase, IAsyncDisposable
         int failed = results.Count - success;
         _logger.LogInformation("Asset auto import completed. success={Success}, failed={Failed}", success, failed);
         RefreshAssetViews();
+    }
+
+    /// <summary>全アセットの再インポートが走っている間 <c>true</c></summary>
+    public bool IsReimportingAll
+    {
+        get => _isReimportingAll;
+        private set
+        {
+            if (SetProperty(ref _isReimportingAll, value)) OnPropertyChanged(nameof(CanReimportAll));
+        }
+    }
+
+    /// <summary>全アセットを再インポートできるか</summary>
+    public bool CanReimportAll => !_isPlaying && !_isReimportingAll;
+
+    /// <summary>取り込みスタンプを無視した全アセットの再インポート</summary>
+    /// <returns>プレイ中か、すでに走っているときは <c>null</c></returns>
+    public async Task<AssetReimportSummary?> ReimportAllAssetsAsync(CancellationToken cancellationToken = default)
+    {
+        if (!CanReimportAll) return null;
+
+        IsReimportingAll = true;
+        try
+        {
+            // 未保存の値が再取り込みで失われないよう、書き戻しを完了させる。
+            await Asset.FlushPendingSaveAsync();
+            IReadOnlyList<AssetImportResult> results = await _imports.ImportAllAsync(cancellationToken);
+
+            string[] errors = results.Where(r => !r.Success).Select(r => r.Message).ToArray();
+            var summary = new AssetReimportSummary(results.Count - errors.Length, errors.Length, errors);
+            _logger.LogInformation("Reimport all completed. success={Success}, failed={Failed}",
+                summary.Succeeded, summary.Failed);
+            RefreshAssetViews();
+            return summary;
+        }
+        finally
+        {
+            IsReimportingAll = false;
+        }
     }
 
     /// <summary>カタログ差し替え後のアセット由来の表示の貼り直し</summary>

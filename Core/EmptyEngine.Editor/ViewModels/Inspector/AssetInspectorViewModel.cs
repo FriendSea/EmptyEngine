@@ -136,6 +136,9 @@ public sealed class AssetInspectorViewModel : ViewModelBase, IAsyncDisposable
         _save.Schedule(importer, path, asset, TimeSpan.Zero);
     }
 
+    /// <summary>保存予約の書き込みの完了待ち</summary>
+    public Task FlushPendingSaveAsync() => _save.FlushAsync();
+
     /// <summary>映しているアセットを再取り込みできるか</summary>
     public bool CanReimport => !_isPlaying && _key is { Length: > 0 };
 

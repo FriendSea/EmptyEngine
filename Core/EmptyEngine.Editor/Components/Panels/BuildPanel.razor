@@ -25,6 +25,21 @@
         }
     </div>
 
+    <h3>Assets</h3>
+    <div class="toolbar">
+        <button class="btn" disabled="@(!Editor.CanReimportAll)" @onclick="ReimportAllAsync"
+                title="@(Editor.IsPlaying ? "Stop play mode to reimport" : "Ignore import stamps and reimport every source asset")">
+            @(Editor.IsReimportingAll ? "Reimporting…" : "Reimport All")
+        </button>
+    </div>
+    @if (_reimportStatus is { } status)
+    {
+        <div class="build-status @(status.Failed == 0 ? "ok" : "err")"
+             title="@string.Join('\n', status.Errors)">
+            Reimported @status.Succeeded@(status.Failed == 0 ? "" : $", failed {status.Failed}")
+        </div>
+    }
+
     <h3>Distribution</h3>
     @if (Build.Targets.Count == 0)
     {
@@ -76,6 +91,7 @@
 
 @code {
     private IReadOnlyList<AssetCandidate>? _scenes;
+    private AssetReimportSummary? _reimportStatus;
 
     protected override void OnInitialized()
     {
@@ -83,6 +99,11 @@
         Observe(Build);
         Observe(Editor.BuildScenes);
         ObserveCollection(Editor.BuildScenes.Items);
+    }
+
+    private async Task ReimportAllAsync()
+    {
+        if (await Editor.ReimportAllAssetsAsync() is { } summary) _reimportStatus = summary;
     }
 
     private void AddSceneToBuild() => _scenes = Editor.GetSceneCandidates(excludeBuildScenes: true);
