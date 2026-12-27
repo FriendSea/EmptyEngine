@@ -1,3 +1,4 @@
+@using EmptyEngine.Editor.Authoring
 @inherits ObservingComponentBase
 @inject EditorViewModel Editor
 @inject AssetCatalog Catalog
@@ -5,7 +6,7 @@
 @inject ILogger<FieldEditor> Logger
 @implements IAsyncDisposable
 
-<div class="field @(Kind == EditorFieldKinds.Array || (Kind == EditorFieldKinds.Group && !Field.IsInlineComposite) ? "field-block" : "") @(Compact ? "field-compact" : "")">
+<div class="field @(Kind == EditorFieldKinds.Array || Kind == EditorFieldKinds.Union || (Kind == EditorFieldKinds.Group && !Field.IsInlineComposite) ? "field-block" : "") @(Compact ? "field-compact" : "")">
     <label class="field-name @(Field.AxisHint is { } axis ? $"axis axis-{axis}" : "") @(ScrubSensitivity is not null ? "scrub" : "")"
            title="@(ScrubSensitivity is not null ? "Drag to change the value" : null)"
            @ref="_label">@Field.Name</label>
@@ -93,6 +94,51 @@
                 }
             </div>
         }
+        else if (Kind == EditorFieldKinds.Union)
+        {
+            if (Field.IsReadOnly)
+            {
+                <span class="field-readonly">@Field.DisplayText</span>
+            }
+            else
+            {
+                <select value="@Field.VariantValue" @onchange="e => Field.VariantValue = e.Value?.ToString() ?? string.Empty">
+                    @if (Field.DeclaredType.IsNullable || Field.VariantValue.Length == 0)
+                    {
+                        <option value="">(none)</option>
+                    }
+                    @foreach (string option in Field.VariantOptions)
+                    {
+                        <option value="@option" title="@option">@Field.VariantText(option)</option>
+                    }
+                    @if (Field.VariantValue is { Length: > 0 } current && !Field.VariantOptions.Contains(current))
+                    {
+                        <option value="@current">@current (missing)</option>
+                    }
+                </select>
+            }
+            foreach (FieldViewModel variant in Children)
+            {
+                if (EditorFieldKinds.Of(variant) == EditorFieldKinds.Group)
+                {
+                    if (variant.Children.Count > 0)
+                    {
+                        <div class="composite">
+                            @foreach (FieldViewModel child in variant.Children)
+                            {
+                                <FieldEditor @key="child" Field="child" />
+                            }
+                        </div>
+                    }
+                }
+                else if (variant.DeclaredType.Kind != FieldKind.Nil)
+                {
+                    <div class="composite">
+                        <FieldEditor @key="variant" Field="variant" />
+                    </div>
+                }
+            }
+        }
         else if (Kind == EditorFieldKinds.Group)
         {
             <div class="@(Field.IsInlineComposite ? "row-fields" : "composite")">
@@ -150,9 +196,9 @@
     private string ObjectPickerTitle =>
         Field.ObjectTypeConstraintDisplay is { } type ? $"Scene objects with: {type}" : "Scene objects";
 
-    /// <summary>子をぶら下げる欄（配列・入れ子 struct）か</summary>
+    /// <summary>子をぶら下げる欄（配列・union・入れ子 struct）か</summary>
     /// <remarks>読み取り専用でも中は畳まず、葉のところで初めて入力欄が消える</remarks>
-    private bool HasChildren => Kind == EditorFieldKinds.Array || Kind == EditorFieldKinds.Group;
+    private bool HasChildren => Kind is EditorFieldKinds.Array or EditorFieldKinds.Union or EditorFieldKinds.Group;
 
     private double? ScrubSensitivity => Field.IsScrubbable && !Field.IsReadOnly ? Field.EffectiveScrubSensitivity : null;
 

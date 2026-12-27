@@ -17,15 +17,21 @@ public static class FieldValueCodec
             case FieldKind.Map:
             case FieldKind.Union:
                 int fields = reader.ReadMapHeader();
+                string? unknown = null;
                 for (int i = 0; i < fields; i++)
                 {
                     string key = reader.ReadString() ?? throw new MessagePackSerializationException("Null field name.");
                     if (type.TryMember(key, out FieldTypeInfo? member) && member.Kind != FieldKind.Binary)
                         value.Add(key, Decode(ref reader, member));
-                    else reader.Skip();
+                    else
+                    {
+                        unknown = key;
+                        reader.Skip();
+                    }
                 }
                 if (type.Kind == FieldKind.Union && value.Entries.Count != 1)
-                    throw new MessagePackSerializationException($"Union '{type.TypeName}' requires one variant.");
+                    throw new MessagePackSerializationException(
+                        $"Union '{type.TypeName}' requires one variant" + (unknown is null ? "." : $", and '{unknown}' is not known."));
                 break;
             case FieldKind.Array:
                 int count = reader.ReadArrayHeader();

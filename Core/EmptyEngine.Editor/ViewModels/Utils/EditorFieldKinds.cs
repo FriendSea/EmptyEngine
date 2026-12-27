@@ -12,6 +12,7 @@ public static class EditorFieldKinds
     public const string AssetReference = "asset-reference";
     public const string ObjectReference = "object-reference";
     public const string Array = "array";
+    public const string Union = "union";
     public const string Group = "group";
     public const string Binary = "binary";
     public const string Text = "text";
@@ -26,6 +27,7 @@ public static class EditorFieldKinds
         if (field.IsAssetReference) return AssetReference;
         if (field.IsObjectReference) return ObjectReference;
         if (field.IsArray) return Array;
+        if (field.IsUnion) return Union;
         if (field.IsComposite) return Group;
         if (field.IsBinary) return Binary;
         return Text;

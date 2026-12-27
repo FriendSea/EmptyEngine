@@ -19,6 +19,9 @@ public sealed class FieldViewModel : ViewModelBase
     private string _text = string.Empty;
     private IAssetBinary? _binary;
 
+    /// <summary>宣言に無いバリアントを選んだままの値（実装の改名・削除で起きる）。選び直すまで失わずに持つ</summary>
+    private FieldValue? _undeclaredVariant;
+
     public FieldViewModel(AuthoringObjectViewModel owner, string name, FieldTypeInfo declaredType,
         FieldValue? value = null, Action<string?>? onEdited = null)
         : this(name, declaredType, value, onEdited ?? owner.OnEdited,
@@ -50,6 +53,7 @@ public sealed class FieldViewModel : ViewModelBase
     public bool IsNumeric => IsInteger || DeclaredType.Kind is FieldKind.Float32 or FieldKind.Float64;
     public bool IsEnum => DeclaredType.Kind == FieldKind.Enum;
     public bool IsArray => DeclaredType.Kind == FieldKind.Array;
+    public bool IsUnion => DeclaredType.Kind == FieldKind.Union;
     public bool IsBinary => DeclaredType.Kind == FieldKind.Binary;
     public bool IsAssetReference => DeclaredType.Kind == FieldKind.AssetReference;
     public bool IsObjectReference => DeclaredType.Kind == FieldKind.ObjectReference;
@@ -92,6 +96,8 @@ public sealed class FieldViewModel : ViewModelBase
         _text = value?.Text ?? string.Empty;
         _binary = value?.Binary;
 
+        _undeclaredVariant = null;
+
         var next = new List<FieldViewModel>();
         if (IsArray)
         {
@@ -99,11 +105,12 @@ public sealed class FieldViewModel : ViewModelBase
                 for (int i = 0; i < value.Items.Count; i++)
                     Bind($"[{i}]", DeclaredType.Element!, value.Items[i]);
         }
-        else if (DeclaredType.Kind == FieldKind.Union)
+        else if (IsUnion)
         {
             if (value is { IsNull: false })
                 foreach (FieldEntry entry in value.Entries)
-                    Bind(entry.Key, DeclaredType.Member(entry.Key), entry.Value);
+                    if (DeclaredType.TryMember(entry.Key, out FieldTypeInfo? variant)) Bind(entry.Key, variant, entry.Value);
+                    else _undeclaredVariant = value.Clone();
         }
         else if (DeclaredType.Members is { } members)
             foreach (var member in members)
@@ -126,6 +133,7 @@ public sealed class FieldViewModel : ViewModelBase
     public FieldValue Capture()
     {
         if (IsNull) return FieldValue.Nil();
+        if (_undeclaredVariant is { } undeclared) return undeclared.Clone();
         var result = new FieldValue
         {
             Integer = _integer, Unsigned = _unsigned, Real = _real, Bool = _bool, Text = _text, Binary = _binary,
@@ -232,12 +240,38 @@ public sealed class FieldViewModel : ViewModelBase
         }
     }
 
+    /// <summary>選べるバリアントの名前（宣言順）</summary>
+    public IReadOnlyList<string> VariantOptions => IsUnion ? [.. DeclaredType.Members!.Keys] : [];
+
+    /// <summary>選ばれているバリアントの名前（未設定なら空文字列）。選び直すと中身はその型の既定値になる</summary>
+    public string VariantValue
+    {
+        get => _undeclaredVariant?.Entries[0].Key ?? (IsUnion && !IsNull && Children.Count > 0 ? Children[0].Name : string.Empty);
+        set
+        {
+            if (!IsUnion || IsReadOnly || value == VariantValue) return;
+            if (value.Length == 0)
+            {
+                if (DeclaredType.IsNullable) Replace(FieldValue.Nil());
+            }
+            else if (DeclaredType.TryMember(value, out _)) Replace(DeclaredType.CreateVariant(value));
+        }
+    }
+
+    /// <summary>バリアントの表示名。名前空間を落とし、末尾が重なるものだけ元の名前で区別する</summary>
+    public string VariantText(string name)
+    {
+        string text = ObjectSchema.ShortNameOf(name);
+        return VariantOptions.Count(option => ObjectSchema.ShortNameOf(option) == text) > 1 ? name : text;
+    }
+
     public double ScrubSensitivity { get; init; }
     public int? AxisHint { get; init; }
     public bool IsScrubbable => IsNumeric;
     public double EffectiveScrubSensitivity => ScrubSensitivity > 0 ? ScrubSensitivity : IsInteger ? 0.2 : 0.05;
     public string DisplayText => IsBinary ? BinaryText : IsBool ? BoolValue.ToString() : IsNumeric ? NumericText
-        : IsEnum ? EnumValue : IsColor ? ColorValue.ToHexRgb() + $" (A {ColorValue.A})"
+        : IsEnum ? EnumValue : IsUnion ? VariantValue is { Length: > 0 } variant ? VariantText(variant) : "(none)"
+        : IsColor ? ColorValue.ToHexRgb() + $" (A {ColorValue.A})"
         : IsAssetReference ? AssetReferenceText : IsObjectReference ? ObjectReferenceText : TextValue;
 
     /// <summary>宣言された順（R, G, B, A）のチャンネル欄。1 つでも引けなければ <c>null</c></summary>

@@ -129,6 +129,11 @@ internal sealed class TypeTable
     private readonly Dictionary<string, FieldTypeInfo?> _resolved = new(StringComparer.Ordinal);
     private readonly HashSet<string> _resolving = new(StringComparer.Ordinal);
 
+    /// <summary>バリアントを読み終えていない union と、その完了を待つ既定値</summary>
+    private readonly Queue<Action> _openUnions = new();
+    private readonly Queue<Action> _openDefaults = new();
+    private bool _settling;
+
     public TypeTable(JsonElement root, ILogger logger, Func<ObjectSchema, ObjectSchema>? schemaFor = null)
     {
         _logger = logger;
@@ -213,7 +218,29 @@ internal sealed class TypeTable
         }
 
         _resolved[id] = spec;
+        if (_resolving.Count == 0) Settle();
         return spec;
+    }
+
+    /// <summary>後回しにした union のバリアントと既定値の読み取り</summary>
+    /// <remarks>
+    /// null にできる union は、バリアントが自分自身をメンバに持てる。先に空の実体を配っておき、
+    /// 手前の型を解決し終えてから中身を入れることで、循環をそのまま表す。
+    /// </remarks>
+    private void Settle()
+    {
+        if (_settling) return;
+
+        _settling = true;
+        try
+        {
+            while (_openUnions.TryDequeue(out Action? fill)) fill();
+            while (_openDefaults.TryDequeue(out Action? decode)) decode();
+        }
+        finally
+        {
+            _settling = false;
+        }
     }
 
     private FieldTypeInfo? Build(string id, JsonElement raw)
@@ -242,15 +269,23 @@ internal sealed class TypeTable
             case TypeKind.Union:
             {
                 bool union = kind == TypeKind.Union;
+                bool nullable = union && raw.TryGetProperty("x-nullable", out JsonElement flag)
+                    && flag.ValueKind == JsonValueKind.True;
                 var binaries = new List<string>();
-                Dictionary<string, FieldTypeInfo> members = ReadMembers(raw, binaries);
+                var members = new Dictionary<string, FieldTypeInfo>(StringComparer.Ordinal);
+                if (nullable) _openUnions.Enqueue(() => ReadMembers(raw, members, binaries));
+                else ReadMembers(raw, members, binaries);
                 var spec = new FieldTypeInfo(id, union ? FieldKind.Union : FieldKind.Map)
                 {
                     Members = members,
                     Binaries = binaries,
                     ColorChannels = ReadStrings(raw, "x-color") is { Count: 4 } channels ? channels : [],
+                    IsNullable = nullable,
                 };
-                return union ? spec : spec with { Default = DefaultOf(raw, spec) };
+                if (union) return spec;
+                if (_settling || _openUnions.Count > 0) _openDefaults.Enqueue(() => spec.Default = DefaultOf(raw, spec));
+                else spec.Default = DefaultOf(raw, spec);
+                return spec;
             }
 
             case TypeKind.Array:
@@ -275,12 +310,12 @@ internal sealed class TypeTable
     }
 
     /// <summary>名前付きメンバを、名前と型の対応表に変換する</summary>
+    /// <param name="result">対応表の格納先</param>
     /// <param name="binaries">本体フィールド名の格納先。文書上の順序で追加する。</param>
-    private Dictionary<string, FieldTypeInfo> ReadMembers(JsonElement owner, List<string> binaries)
+    private void ReadMembers(JsonElement owner, Dictionary<string, FieldTypeInfo> result, List<string> binaries)
     {
-        var result = new Dictionary<string, FieldTypeInfo>(StringComparer.Ordinal);
         if (!owner.TryGetProperty("properties", out JsonElement properties) || properties.ValueKind != JsonValueKind.Object)
-            return result;
+            return;
 
         foreach (JsonProperty member in properties.EnumerateObject())
         {
@@ -296,8 +331,6 @@ internal sealed class TypeTable
             result.Add(member.Name, resolved);
             if (resolved.Kind == FieldKind.Binary) binaries.Add(member.Name);
         }
-
-        return result;
     }
 
     /// <summary>メンバの型を取得する（解決できない場合は <c>null</c>）</summary>

@@ -29,6 +29,9 @@ internal enum ValueKind
 
     /// <summary>キー 1 個で指す参照（ワイヤ上は文字列）</summary>
     Reference,
+
+    /// <summary><c>[Polymorphic]</c> なインターフェース（ワイヤ上は実装の型名 1 つの map）</summary>
+    Polymorphic,
 }
 
 /// <summary>シリアライズ対象メンバ 1 つ</summary>
@@ -68,6 +71,9 @@ internal sealed class ValuePlan
 
     /// <summary>契約メンバ（<see cref="ValueKind.Contract"/>）</summary>
     public List<ContractMember> Members = new();
+
+    /// <summary>入れられる実装（<see cref="ValueKind.Polymorphic"/>。ワイヤ名の序数順）</summary>
+    public List<TypePlan> Variants = new();
 
     /// <summary>そのまま写すだけで複製元から独立するか</summary>
     public bool CopiedByValue;
@@ -139,9 +145,21 @@ internal sealed class ModelBuilder(Compilation compilation, IAssemblySymbol? wit
         compilation.GetTypeByMetadataName("EmptyEngine.ObjectModel.ObjectReference");
     private readonly INamedTypeSymbol? _resolveAsset =
         compilation.GetTypeByMetadataName("EmptyEngine.Generators.ResolveAssetAttribute");
+    private readonly INamedTypeSymbol? _polymorphic =
+        compilation.GetTypeByMetadataName("EmptyEngine.ObjectModel.PolymorphicAttribute");
+    private readonly INamedTypeSymbol? _attachable =
+        compilation.GetTypeByMetadataName(SerializationDiscovery.AttachableMetadataName);
+
+    private readonly Queue<ValuePlan> _openPolymorphics = new();
+    private readonly Dictionary<INamedTypeSymbol, TypePlan?> _variants = new(SymbolEqualityComparer.Default);
+    private List<INamedTypeSymbol>? _universe;
+    private int _depth;
 
     /// <summary>諦めた型とその理由</summary>
     public Dictionary<ITypeSymbol, string> Skipped { get; } = new(SymbolEqualityComparer.Default);
+
+    /// <summary><c>[Polymorphic]</c> なメンバへ入れられる実装の計画（候補から外れたものは <c>null</c>）</summary>
+    public IReadOnlyDictionary<INamedTypeSymbol, TypePlan?> Variants => _variants;
 
     public TypePlan? BuildType(INamedTypeSymbol type, bool attachable)
     {
@@ -185,17 +203,51 @@ internal sealed class ModelBuilder(Compilation compilation, IAssemblySymbol? wit
         var plan = new ValuePlan { Type = type, TypeExpression = Expression(type) };
         _plans[type] = plan;
 
-        if (!Fill(plan))
+        _depth++;
+        bool filled = Fill(plan);
+        _depth--;
+
+        if (!filled)
         {
             _plans[type] = null;
-            return null;
+            plan = null;
+        }
+        else if (plan.Kind is ValueKind.Array or ValueKind.List or ValueKind.Nullable or ValueKind.Contract
+            or ValueKind.Reference or ValueKind.Polymorphic)
+        {
+            plan.CodecName = "Codec_" + Sanitize(type.ToDisplayString());
         }
 
-        if (plan.Kind is ValueKind.Array or ValueKind.List or ValueKind.Nullable or ValueKind.Contract
-            or ValueKind.Reference)
-            plan.CodecName = "Codec_" + Sanitize(type.ToDisplayString());
+        if (_depth == 0)
+            CollectVariants();
 
         return plan;
+    }
+
+    /// <summary>計画に現れた <c>[Polymorphic]</c> インターフェースの実装の収集</summary>
+    /// <remarks>実装は自分のインターフェースをメンバに持てるため、外側の計画が確定してから数える。</remarks>
+    private void CollectVariants()
+    {
+        while (_openPolymorphics.Count > 0)
+        {
+            ValuePlan plan = _openPolymorphics.Dequeue();
+            var contract = (INamedTypeSymbol)plan.Type;
+
+            _universe ??= SerializationDiscovery.Universe(compilation).ToList();
+            foreach (INamedTypeSymbol type in _universe)
+            {
+                if (!SerializationDiscovery.Implements(type, contract)
+                    || (_attachable is not null && SerializationDiscovery.Implements(type, _attachable)))
+                    continue;
+
+                if (!_variants.TryGetValue(type, out TypePlan? variant))
+                    _variants[type] = variant = BuildType(type, attachable: false);
+                if (variant is not null)
+                    plan.Variants.Add(variant);
+            }
+
+            plan.Variants.Sort((a, b) => string.CompareOrdinal(a.WireName, b.WireName));
+        }
     }
 
     /// <summary>組み立て済みの計画（コーデックを生成する対象）</summary>
@@ -262,6 +314,17 @@ internal sealed class ModelBuilder(Compilation compilation, IAssemblySymbol? wit
             plan.Kind = ValueKind.Reference;
             plan.ReferenceMember = referenceMember;
             plan.CopiedByValue = true;
+            return true;
+        }
+
+        if (named.TypeKind == TypeKind.Interface && _polymorphic is not null
+            && SerializationDiscovery.HasAttribute(named, _polymorphic))
+        {
+            if (!IsAccessible(named))
+                return Skip(type, "the type is not accessible from the referencing assembly");
+
+            plan.Kind = ValueKind.Polymorphic;
+            _openPolymorphics.Enqueue(plan);
             return true;
         }
 
