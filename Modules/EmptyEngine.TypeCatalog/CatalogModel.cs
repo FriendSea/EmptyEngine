@@ -29,6 +29,9 @@ internal sealed class CatalogModel
     /// <summary>型 id から記述へ</summary>
     public Dictionary<string, TypeEntry> Table => _table;
 
+    /// <summary>union のバリアントとして載せた型 id</summary>
+    public HashSet<string> VariantIds { get; } = new(StringComparer.Ordinal);
+
     /// <summary>authoring の根 1 個の記述</summary>
     /// <remarks>根は必ず struct 種として載る（参照型でも）。落ちるのは入れ子だけ</remarks>
     /// <returns>型 id。計画が立たない型なら <c>null</c></returns>
@@ -118,6 +121,9 @@ internal sealed class CatalogModel
                     ColorChannels = ColorChannelsOf(plan.Type),
                 };
 
+            case ValueKind.Polymorphic:
+                return new TypeEntry(id, CatalogFormat.UnionKind) { Fields = VariantsOf(plan) };
+
             default:
                 return ScalarKind(plan) is { } kind ? new TypeEntry(id, kind) : null;
         }
@@ -156,6 +162,22 @@ internal sealed class CatalogModel
         {
             if (Ensure(member.Value) is { } id)
                 result.Add(new FieldEntry(member.Key, id));
+        }
+
+        return result;
+    }
+
+    /// <summary>実装の型名（＝ワイヤ上のタグ）とその型</summary>
+    private List<FieldEntry> VariantsOf(ValuePlan plan)
+    {
+        var result = new List<FieldEntry>();
+        foreach (TypePlan variant in plan.Variants)
+        {
+            if (Ensure(variant.Value) is not { } id)
+                continue;
+
+            VariantIds.Add(id);
+            result.Add(new FieldEntry(variant.WireName, id));
         }
 
         return result;

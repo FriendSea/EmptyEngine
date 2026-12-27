@@ -28,8 +28,12 @@ public sealed record FieldTypeInfo(string TypeName, FieldKind Kind)
     /// <summary>RGBA チャンネルにあたるメンバ名（R, G, B, A の順）。色として扱えない型では空</summary>
     public IReadOnlyList<string> ColorChannels { get; init; } = [];
 
+    /// <summary>どのバリアントも選ばれていない値（null）を持てる union か</summary>
+    public bool IsNullable { get; init; }
+
     /// <summary>カタログが焼いたこの型の既定値（struct のみ。無ければ <c>null</c>）</summary>
-    internal FieldValue? Default { get; init; }
+    /// <remarks>自分を含む union を読み終えるまで解釈できないことがあり、カタログの読み取り中に後から入る。</remarks>
+    internal FieldValue? Default { get; set; }
 
     public bool IsArray => Kind == FieldKind.Array;
 
@@ -75,13 +79,19 @@ public sealed record FieldTypeInfo(string TypeName, FieldKind Kind)
                     foreach (var member in members) value.Add(member.Key, member.Value.CreateDefault());
                 break;
             case FieldKind.Union:
-                if (Members is { Count: > 0 })
-                {
-                    var variant = Members.First();
-                    value.Add(variant.Key, variant.Value.CreateDefault());
-                }
+                if (IsNullable) return FieldValue.Nil();
+                if (Members is { Count: > 0 }) return CreateVariant(Members.First().Key);
                 break;
         }
+        return value;
+    }
+
+    /// <summary><paramref name="name"/> のバリアントを既定値で選んだ union の値</summary>
+    public FieldValue CreateVariant(string name)
+    {
+        FieldTypeInfo variant = Member(name);
+        var value = new FieldValue();
+        value.Add(name, variant.Default?.Clone() ?? variant.CreateDefault());
         return value;
     }
 
@@ -115,13 +125,20 @@ public sealed record FieldTypeInfo(string TypeName, FieldKind Kind)
     }
 
     /// <summary><paramref name="value"/> に無いメンバだけを <paramref name="defaults"/> で埋める</summary>
-    /// <remarks>既にある値は書き換えない。配列の要素は要素型の既定値で埋める。</remarks>
+    /// <remarks>既にある値は書き換えない。配列の要素と union の中身は、その型の既定値で埋める。</remarks>
     internal void FillMissing(FieldValue value, FieldValue? defaults)
     {
         if (value.IsNull) return;
         if (Kind == FieldKind.Array)
         {
             foreach (FieldValue item in value.Items) Element!.FillMissing(item, Element.Default);
+            return;
+        }
+
+        if (Kind == FieldKind.Union)
+        {
+            foreach (FieldEntry entry in value.Entries)
+                if (TryMember(entry.Key, out FieldTypeInfo? variant)) variant.FillMissing(entry.Value, variant.Default);
             return;
         }
 

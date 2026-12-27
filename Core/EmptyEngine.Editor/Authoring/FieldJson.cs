@@ -19,7 +19,9 @@ public static class FieldJson
                     if (type.TryMember(property.Name, out FieldTypeInfo? member) && member.Kind != FieldKind.Binary)
                         result.Add(property.Name, Decode(property.Value, member));
                 if (type.Kind == FieldKind.Union && result.Entries.Count != 1)
-                    throw new InvalidDataException($"Union '{type.TypeName}' requires one variant.");
+                    throw new InvalidDataException(
+                        $"Union '{type.TypeName}' requires one known variant, but the value has: " +
+                        $"{string.Join(", ", value.EnumerateObject().Select(property => $"'{property.Name}'"))}.");
                 break;
             case FieldKind.Array:
                 foreach (JsonElement item in value.EnumerateArray()) result.Items.Add(Decode(item, type.Element!));

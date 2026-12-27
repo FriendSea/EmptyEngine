@@ -115,5 +115,6 @@ public static class TypeSerializers
     private static InvalidOperationException Missing(string typeName)
         => new($"No generated serializer for '{typeName}'. This host runs on generated serializers, so falling back " +
                "to reflection is not allowed (a trimmed build would lose this type's members). Make sure the " +
-               "serializer generator covers it — serializable roots must implement IAttachable or have AssetAttribute.");
+               "serializer generator covers it — serializable roots must implement IAttachable or have AssetAttribute, " +
+               "and other types must implement a [Polymorphic] interface used by one of those roots.");
 }

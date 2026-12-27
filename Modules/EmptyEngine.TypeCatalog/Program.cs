@@ -83,20 +83,15 @@ foreach ((INamedTypeSymbol symbol, bool attachable, bool asset) in SymbolWorld.R
         continue;
     }
 
-    if (runtimeTypes.TryGetValue(id, out Type? runtimeType))
-    {
-        model.Table[id].Default = TryBuildDefault(runtimeType);
-        model.Table[id].SourceLocation = PdbSourceLocator.Find(runtimeType);
-    }
-    else
-    {
-        Console.Error.WriteLine($"[catalog] '{id}' is in the compilation but not in the loaded assemblies");
-    }
-
+    AddRuntimeFacts(id);
     authoringOrder.Add(id);
     if (asset)
         assetOrder.Add(id);
 }
+
+// 実装を選んだ直後の値をフィールド初期値に揃えるため、バリアントにも既定値を持たせる。
+foreach (string id in model.VariantIds.Except(authoringOrder))
+    AddRuntimeFacts(id);
 
 Dictionary<string, TypeEntry> table = model.Table;
 List<string> referencedOrder = table.Keys
@@ -109,6 +104,19 @@ Console.WriteLine(
     $"[catalog] wrote {table.Count} type(s) ({table.Values.Count(e => e.Attachable)} attachable, " +
     $"{assetOrder.Count} asset) to {Path.Combine(outputDir, CatalogFormat.FileName)}");
 return 0;
+
+void AddRuntimeFacts(string id)
+{
+    if (runtimeTypes.TryGetValue(id, out Type? runtimeType))
+    {
+        model.Table[id].Default = TryBuildDefault(runtimeType);
+        model.Table[id].SourceLocation = PdbSourceLocator.Find(runtimeType);
+    }
+    else
+    {
+        Console.Error.WriteLine($"[catalog] '{id}' is in the compilation but not in the loaded assemblies");
+    }
+}
 
 static bool ReferencesCore(Assembly assembly)
 {
@@ -246,6 +254,13 @@ static void WriteType(Utf8JsonWriter json, TypeEntry entry)
     json.WriteString("x-kind", entry.Kind);
     if (entry.DisplayName is { } displayName)
         json.WriteString("title", displayName);
+    if (entry.Kind == CatalogFormat.UnionKind)
+    {
+        json.WriteBoolean("x-nullable", true);
+        json.WriteNumber("minProperties", 1);
+        json.WriteNumber("maxProperties", 1);
+        json.WriteBoolean("additionalProperties", false);
+    }
     if (entry.Attachable)
         json.WriteBoolean("x-attachable", true);
     if (entry.SourceLocation is { } source)
@@ -299,7 +314,7 @@ static void WriteType(Utf8JsonWriter json, TypeEntry entry)
         json.WriteEndArray();
     }
 
-    if (entry.Kind == CatalogFormat.StructKind)
+    if (entry.Kind is CatalogFormat.StructKind or CatalogFormat.UnionKind)
     {
         json.WriteStartObject("properties");
         foreach (FieldEntry field in entry.Fields)
@@ -351,6 +366,13 @@ static void WriteValueShape(Utf8JsonWriter json, string kind)
 
         case CatalogFormat.ArrayKind:
             json.WriteString("type", "array");
+            break;
+
+        case CatalogFormat.UnionKind:
+            json.WriteStartArray("type");
+            json.WriteStringValue("object");
+            json.WriteStringValue("null");
+            json.WriteEndArray();
             break;
 
         default:
@@ -421,6 +443,9 @@ internal static class CatalogFormat
     public const string StructKind = "struct";
     public const string ArrayKind = "array";
     public const string EnumKind = "enum";
+
+    /// <summary>実装を 1 つ選ぶ <c>[Polymorphic]</c> なインターフェース（未設定は null）</summary>
+    public const string UnionKind = "union";
     public const string AssetRefKind = "assetRef";
     public const string ObjectRefKind = "objectRef";
 
@@ -446,7 +471,7 @@ internal sealed class TypeEntry(string id, string kind)
     /// <summary>既定値（JSON の生バイト）</summary>
     public byte[]? Default { get; set; }
 
-    /// <summary><c>struct</c> のフィールド（宣言順・型は id 参照）</summary>
+    /// <summary><c>struct</c> のフィールド（宣言順）、または <c>union</c> のバリアント（型は id 参照）</summary>
     public List<FieldEntry> Fields { get; init; } = new();
 
     /// <summary><c>enum</c> の (メンバ名, 格納値)</summary>

@@ -98,6 +98,7 @@ Field types are referenced with `{"$ref": "#/$defs/<type id>"}`. Write the type 
 | `anyOf` | Choices of an `enum`. An array of `{"const": number, "title": name}`, in dropdown order |
 | `items` | `$ref` of an `array`'s element type |
 | `x-target` | Type id a reference can point to (see [References](#references)) |
+| `x-nullable` | If `true`, a `union` may hold a value with no variant selected (`null`). Defaults to `false` |
 | `x-color` | For a `struct` representing a color, an array of its RGBA field names in R, G, B, A order |
 | `x-sourcePath`, `x-sourceLine` | Absolute path and line number (1-based) of the source file declaring the type. Used to open the source from the inspector |
 
@@ -114,7 +115,7 @@ The editor does not read any other JSON Schema keywords (`type`, `format`, etc.)
 | `struct` | Map keyed by field name | One field per member |
 | `array` | Array | List with add/remove |
 | `enum` | Number | Dropdown |
-| `union` | Map with a single tag | Fields of the selected variant |
+| `union` | Map with a single tag | Dropdown of variants, and the fields of the selected variant |
 | `assetRef` | Asset key | Asset picker |
 | `objectRef` | Id of an object in the scene | Object picker |
 | `binary` | Byte sequence (see below) | Read-only row showing only the size |
@@ -139,7 +140,11 @@ A type whose value is one of several variants, each of which may carry a value (
 
 `properties` is a table from tag name to value type. For variants whose value cannot be expressed as a single type id (those with no value, or with multiple values), use `true`.
 
-In the inspector you can edit the contents of the selected variant. You cannot switch variants.
+In the inspector you can choose a variant and edit the contents of the selected one. When you switch variants, the contents start from the `default` of the new type (or zeros if it has none); the previous contents are not carried over.
+
+A `union` with `"x-nullable": true` can also hold `null` (unset). The dropdown gains a `(none)` entry, and elements added to an array start out unset. Only an `x-nullable` `union` can contain itself inside one of its variants.
+
+EmptyEngine.TypeCatalog writes interfaces marked with `[Polymorphic]` as `x-nullable` `union`s. The variants are the types that implement the interface, and each tag is the fully qualified type name. Renaming a type makes previously saved values unreadable.
 
 ### References
 
@@ -155,7 +160,7 @@ A `struct` with `x-color` becomes a color picker in the inspector. All the field
 
 ### Which types to include
 
-Include the types that are serialized. You don't need to include every type in your runtime. For example, EmptyEngine.TypeCatalog starts from types implementing `IAttachable` and types marked with `[Asset]`, and recursively follows the types of their serialized members (it does not follow the targets of references).
+Include the types that are serialized. You don't need to include every type in your runtime. For example, EmptyEngine.TypeCatalog starts from types implementing `IAttachable` and types marked with `[Asset]`, and recursively follows the types of their serialized members, including the implementations of `[Polymorphic]` interfaces (it does not follow the targets of references).
 
 You only need to list the fields you want in `properties`. Fields not in `properties` are not shown in the inspector and are not saved to scene files or elsewhere.
 

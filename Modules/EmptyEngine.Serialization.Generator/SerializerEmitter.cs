@@ -10,6 +10,7 @@ internal sealed class SerializerEmitter
     private const string Writer = "global::MessagePack.MessagePackWriter";
     private const string Options = "global::MessagePack.MessagePackSerializerOptions";
     private const string Serializer = "global::EmptyEngine.Serialization.ITypeSerializer";
+    private const string Polymorphic = "global::EmptyEngine.Serialization.PolymorphicValues";
     private const string Table = "global::System.Collections.Generic.Dictionary<string, " + Serializer + ">";
     private const string ReadOnlyTable = "global::System.Collections.Generic.IReadOnlyDictionary<string, " + Serializer + ">";
     private const string Binary = "global::EmptyEngine.Core.IAssetBinary";
@@ -88,6 +89,9 @@ internal sealed class SerializerEmitter
                 break;
             case ValueKind.Reference:
                 EmitReferenceCodec(plan);
+                break;
+            case ValueKind.Polymorphic:
+                EmitPolymorphicCodec(plan);
                 break;
         }
 
@@ -321,6 +325,20 @@ internal sealed class SerializerEmitter
 
         Line();
         Line($"public static {type} Clone({type} value) => value;");
+    }
+
+    /// <summary>実装の選び分けは登録所の型名に任せる＝実装の一覧を焼き込まない</summary>
+    private void EmitPolymorphicCodec(ValuePlan plan)
+    {
+        string type = plan.TypeExpression;
+
+        Line($"public static void Write(ref {Writer} writer, {type} value, {Options} options)");
+        Line($"    => {Polymorphic}.Write(ref writer, value, options);");
+        Line();
+        Line($"public static {type} Read(ref {Reader} reader, {Options} options)");
+        Line($"    => {Polymorphic}.Read<{type}>(ref reader, options);");
+        Line();
+        Line($"public static {type} Clone({type} value) => {Polymorphic}.Clone(value);");
     }
 
     private void EmitSerializer(TypePlan type)

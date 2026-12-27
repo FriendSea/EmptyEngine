@@ -132,4 +132,32 @@ public sealed class IncrementalCachingTests
         Assert.DoesNotContain("Sample.Abstract", generated);
         Assert.DoesNotContain("Sample.Open", generated);
     }
+
+    /// <summary>保存できない実装は黙って消えず警告になり、部品である実装は候補にならない</summary>
+    [Fact]
+    public void Implementations_that_cannot_be_saved_are_reported()
+    {
+        const string Source = """
+            using EmptyEngine.ObjectModel;
+
+            namespace Sample;
+
+            [Polymorphic] public interface IStep { }
+            public interface IUnmarked { }
+            public sealed class Walk : IStep { public float Speed { get; set; } }
+            public struct Jump : IStep { public int Height; }
+            public sealed class Broken : IStep { public IUnmarked? Target { get; set; } }
+            public sealed class Part : IAttachable, IStep { public IStep[] Steps { get; set; } = []; }
+            """;
+
+        (GeneratorRunResult result, _) = RunTwice(Source, Source);
+
+        Diagnostic warning = Assert.Single(result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Warning));
+        Assert.Equal("EEMPS003", warning.Id);
+        Assert.Contains("Sample.Broken", warning.GetMessage());
+        string generated = GeneratedText(result);
+        Assert.Contains("\"Sample.Walk\"", generated);
+        Assert.Contains("\"Sample.Jump\"", generated);
+        Assert.DoesNotContain("Sample.Broken", generated);
+    }
 }

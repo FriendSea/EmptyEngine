@@ -26,6 +26,11 @@ public sealed class SerializerGenerator : IIncrementalGenerator
         "Cannot generate a deserializer for '{0}' ({1}). This type is unavailable in hosts that use generated serializers.",
         "EmptyEngine.Serialization.Generator", DiagnosticSeverity.Info, isEnabledByDefault: true);
 
+    private static readonly DiagnosticDescriptor VariantSkipped = new(
+        "EEMPS003", "Cannot use the type as a [Polymorphic] value",
+        "'{0}' implements a [Polymorphic] interface but cannot be saved ({1}). It is not offered in the editor.",
+        "EmptyEngine.Serialization.Generator", DiagnosticSeverity.Warning, isEnabledByDefault: true);
+
     /// <summary>コンパイル対象に応じたシリアライザの生成と診断を登録する</summary>
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
@@ -75,12 +80,20 @@ public sealed class SerializerGenerator : IIncrementalGenerator
                 plans.Add(plan);
         }
 
+        foreach (KeyValuePair<INamedTypeSymbol, TypePlan?> variant in builder.Variants)
+        {
+            if (variant.Value is { } plan && processed.Add(variant.Key))
+                plans.Add(plan);
+        }
+
         var diagnostics = new List<DiagnosticInfo>();
         foreach (KeyValuePair<ITypeSymbol, string> skipped in builder.Skipped)
         {
-            bool isComponent = skipped.Key is INamedTypeSymbol named && attachables.Contains(named);
+            var named = skipped.Key as INamedTypeSymbol;
+            bool isComponent = named is not null && attachables.Contains(named);
+            bool isVariant = named is not null && builder.Variants.TryGetValue(named, out TypePlan? plan) && plan is null;
             diagnostics.Add(new DiagnosticInfo(
-                isComponent ? ComponentSkipped : TypeSkipped,
+                isComponent ? ComponentSkipped : isVariant ? VariantSkipped : TypeSkipped,
                 skipped.Key.Locations.FirstOrDefault(l => l.IsInSource),
                 skipped.Key.ToDisplayString(),
                 skipped.Value));
