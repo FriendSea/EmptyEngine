@@ -10,6 +10,7 @@ using Ai = Silk.NET.Assimp;
 using Color = EmptyEngine.Graphics.Color;
 using EmptyEngine.Editor.Authoring;
 using TextureAsset = EmptyEngine.Graphics.TextureAsset;
+using TextureDataEncoding = EmptyEngine.Graphics.TextureDataEncoding;
 using TexturePixelFormat = EmptyEngine.Graphics.TexturePixelFormat;
 
 namespace EmptyEngine.Mesh.Editor;
@@ -318,7 +319,8 @@ public sealed class FbxImporter(ISchemaSource schemas) : IAssetImporter
             {
                 Width = image.Width,
                 Height = image.Height,
-                Format = TexturePixelFormat.BasisUniversalKtx2,
+                Format = TexturePixelFormat.Rgba8Unorm,
+                Encoding = TextureDataEncoding.BasisUniversalKtx2,
                 Offset = offset,
                 Length = ktx2.Length,
             });

@@ -39,8 +39,11 @@ public sealed class MeshEmbeddedTexture
     /// <summary>テクスチャ高さ（px）</summary>
     public int Height;
 
-    /// <summary>ピクセル本体の格納形式</summary>
-    public TexturePixelFormat Format;
+    /// <summary>1 ピクセルの形式（圧縮されているなら、展開した後の形式）</summary>
+    public TexturePixelFormat Format = TexturePixelFormat.Rgba8Unorm;
+
+    /// <summary>ピクセル本体の詰め方</summary>
+    public TextureDataEncoding Encoding;
 
     /// <summary><see cref="MeshAsset.TexturePixels"/> 内の開始バイト位置</summary>
     public long Offset;
@@ -97,6 +100,7 @@ public sealed class MeshAsset : IAssetResolutionHook
                     Width = embedded.Width,
                     Height = embedded.Height,
                     Format = embedded.Format,
+                    Encoding = embedded.Encoding,
                     Pixels = new SliceAssetBinary(TexturePixels, embedded.Offset, embedded.Length),
                 };
             }

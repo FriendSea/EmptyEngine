@@ -3,14 +3,22 @@ using EmptyEngine.ObjectModel;
 
 namespace EmptyEngine.Graphics;
 
-/// <summary>テクスチャ本体のピクセル格納形式</summary>
+/// <summary>1 ピクセルの形式</summary>
+/// <remarks>2 は <see cref="TextureDataEncoding"/> を分ける前の圧縮テクスチャが使っていた値なので、再利用しない。</remarks>
 public enum TexturePixelFormat
 {
-    /// <summary>非圧縮 RGBA8</summary>
+    /// <summary>4 チャンネル 8bit 正規化</summary>
     Rgba8Unorm = 1,
+}
+
+/// <summary>ピクセル本体のバイト列への詰め方</summary>
+public enum TextureDataEncoding
+{
+    /// <summary>ピクセルを上の行から詰めて並べた非圧縮のバイト列</summary>
+    Raw = 0,
 
     /// <summary>Basis Universal UASTC を格納した KTX2（1 mip、Zstandard なし）</summary>
-    BasisUniversalKtx2 = 2,
+    BasisUniversalKtx2 = 1,
 }
 
 /// <summary>インポート済みテクスチャ</summary>
@@ -25,10 +33,13 @@ public sealed class TextureAsset
     /// <summary>テクスチャ高さ（px）</summary>
     public int Height;
 
-    /// <summary>ピクセル本体の格納形式</summary>
-    public TexturePixelFormat Format;
+    /// <summary>1 ピクセルの形式（圧縮されているなら、展開した後の形式）</summary>
+    public TexturePixelFormat Format = TexturePixelFormat.Rgba8Unorm;
 
-    /// <summary>ピクセル本体（圧縮済みブロック列または RGBA8 連続バイト）</summary>
+    /// <summary>ピクセル本体の詰め方</summary>
+    public TextureDataEncoding Encoding;
+
+    /// <summary>ピクセル本体（中身は <see cref="Encoding"/> に従う）</summary>
     public IAssetBinary Pixels = null!;
 
     /// <summary>Basis Universal KTX2 を指定ターゲット形式へ変換し、アセットが破棄されるまで再利用する</summary>
@@ -37,7 +48,7 @@ public sealed class TextureAsset
         if (_transcodedTextures.TryGetValue(target, out TranscodedTexture cached))
             return cached;
 
-        if (Format != TexturePixelFormat.BasisUniversalKtx2)
+        if (Encoding != TextureDataEncoding.BasisUniversalKtx2)
             throw new InvalidOperationException("Only Basis Universal KTX2 textures can be transcoded.");
 
         if (Width <= 0 || Height <= 0)

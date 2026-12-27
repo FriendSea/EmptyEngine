@@ -43,7 +43,7 @@ public static unsafe class SpriteRenderSupport
             TextureCompressionFamily.Etc2 => BasisTranscodeTarget.Etc2Rgba8,
             _ => BasisTranscodeTarget.Rgba8,
         };
-        TranscodedTexture? transcoded = asset.Format == TexturePixelFormat.BasisUniversalKtx2
+        TranscodedTexture? transcoded = asset.Encoding == TextureDataEncoding.BasisUniversalKtx2
             ? asset.Transcode(basisTarget)
             : null;
 
@@ -55,7 +55,7 @@ public static unsafe class SpriteRenderSupport
                 BasisTranscodeTarget.Etc2Rgba8 => TextureFormat.ETC2Rgba8Unorm,
                 _ => TextureFormat.Rgba8Unorm,
             }
-            : TextureFormat.Rgba8Unorm;
+            : ToTextureFormat(asset.Format);
 
         var textureDescriptor = new TextureDescriptor
         {
@@ -105,6 +105,14 @@ public static unsafe class SpriteRenderSupport
 
         return texture;
     }
+
+    /// <summary>非圧縮のピクセル形式に対応する GPU の形式</summary>
+    internal static TextureFormat ToTextureFormat(TexturePixelFormat format) => format switch
+    {
+        TexturePixelFormat.Rgba8Unorm => TextureFormat.Rgba8Unorm,
+        _ => throw new InvalidDataException(
+            $"Unknown texture pixel format '{format}'. The texture may have been imported by an older version; reimport it."),
+    };
 
     /// <summary>通常のアルファ合成のブレンド成分</summary>
     public static (BlendComponent Color, BlendComponent Alpha) AlphaBlend => (
