@@ -45,7 +45,7 @@ public sealed class GeneratedSerializerContractTests
 
         object restored = serializer.CreateUninitialized();
         var reader = new MessagePackReader(wire);
-        serializer.Read(ref reader, restored, TypeSerializers.Options);
+        serializer.Read(ref reader, restored, TypeSerializers.Options, services: null);
 
         Assert.True(((TestSprite)restored).Asset.IsEmpty);
     }

@@ -75,7 +75,7 @@ public static class AssetBlob
             return null;
         }
 
-        object? restored = envelope.Restore();
+        object? restored = envelope.Restore(services);
         if (restored is null)
         {
             return null;
@@ -88,14 +88,16 @@ public static class AssetBlob
 
     /// <summary>既存のインスタンスへのアーティファクト内容の適用</summary>
     /// <remarks>シリアライズ対象のメンバと本体データ（<see cref="IAssetBinary"/>）を更新し、それ以外の状態を維持する。</remarks>
-    public static bool UpdateInto(object target, AssetStorage store, string key, Stream artifact)
+    /// <param name="services">入れ子の実体の ctor 引数を解決するコンテナ。<c>null</c> なら引数なし ctor だけが通る。</param>
+    public static bool UpdateInto(
+        object target, AssetStorage store, string key, Stream artifact, IServiceProvider? services = null)
     {
         if (ReadEnvelope(artifact) is not { } envelope)
         {
             return false;
         }
 
-        object? restored = envelope.Restore();
+        object? restored = envelope.Restore(services);
         if (restored is null || restored.GetType() != target.GetType())
         {
             return false;
@@ -168,11 +170,11 @@ public static class AssetBlob
         ITypeSerializer serializer, ReadOnlySequence<byte> metadata, long[] lengths, int length)
     {
         /// <summary>メタデータからの「値の入れ物」の復元</summary>
-        public object? Restore()
+        public object? Restore(IServiceProvider? services)
         {
             object instance = serializer.CreateUninitialized();
             var reader = new MessagePackReader(metadata);
-            serializer.Read(ref reader, instance, Options);
+            serializer.Read(ref reader, instance, Options, services);
             return instance;
         }
 

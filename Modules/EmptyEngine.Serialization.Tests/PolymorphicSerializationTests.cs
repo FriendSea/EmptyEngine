@@ -87,7 +87,7 @@ public sealed class PolymorphicSerializationTests
         };
         var copy = new TestPolymorphicHolder();
 
-        serializer.CopyDeep(copy, source);
+        serializer.CopyDeep(copy, source, services: null);
 
         Assert.NotSame(source.Single, copy.Single);
         Assert.Equal(1, Assert.IsType<TestShift>(copy.Single).X);

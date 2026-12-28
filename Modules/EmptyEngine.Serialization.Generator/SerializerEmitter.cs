@@ -8,6 +8,7 @@ internal sealed class SerializerEmitter
 {
     private const string Reader = "global::MessagePack.MessagePackReader";
     private const string Writer = "global::MessagePack.MessagePackWriter";
+    private const string Services = "global::System.IServiceProvider";
     private const string Options = "global::MessagePack.MessagePackSerializerOptions";
     private const string Serializer = "global::EmptyEngine.Serialization.ITypeSerializer";
     private const string Polymorphic = "global::EmptyEngine.Serialization.PolymorphicValues";
@@ -120,18 +121,18 @@ internal sealed class SerializerEmitter
         Close();
 
         Line();
-        Line($"public static {type} Read(ref {Reader} reader, {Options} options)");
+        Line($"public static {type} Read(ref {Reader} reader, {Options} options, {Services} services)");
         Open();
         if (isClass)
             Line("if (reader.TryReadNil()) { return null; }");
         Line($"{type} value = {NewUninitialized(plan)};");
-        Line("ReadInto(ref reader, ref value, options);");
+        Line("ReadInto(ref reader, ref value, options, services);");
         Line("return value;");
         Close();
 
         Line();
         Line("/// <summary>既にある実体への読み込み</summary>");
-        Line($"public static void ReadInto(ref {Reader} reader, ref {type} value, {Options} options)");
+        Line($"public static void ReadInto(ref {Reader} reader, ref {type} value, {Options} options, {Services} services)");
         Open();
         Line("if (reader.TryReadNil()) { return; }");
         Line("int count = reader.ReadMapHeader();");
@@ -165,19 +166,19 @@ internal sealed class SerializerEmitter
         Close();
 
         Line();
-        Line($"public static void CopyDeep(ref {type} destination, in {type} source)");
+        Line($"public static void CopyDeep(ref {type} destination, in {type} source, {Services} services)");
         Open();
         foreach (ContractMember member in plan.Members)
             Line($"destination.{member.Name} = {CloneValue(member.Value, $"source.{member.Name}")};");
         Close();
 
         Line();
-        Line($"public static {type} Clone({type} value)");
+        Line($"public static {type} Clone({type} value, {Services} services)");
         Open();
         if (isClass)
             Line("if (value == null) { return null; }");
         Line($"{type} copy = {NewUninitialized(plan)};");
-        Line("CopyDeep(ref copy, in value);");
+        Line("CopyDeep(ref copy, in value, services);");
         Line("return copy;");
         Close();
     }
@@ -199,7 +200,7 @@ internal sealed class SerializerEmitter
         Close();
 
         Line();
-        Line($"public static {type} Read(ref {Reader} reader, {Options} options)");
+        Line($"public static {type} Read(ref {Reader} reader, {Options} options, {Services} services)");
         Open();
         Line("if (reader.TryReadNil()) { return null; }");
         Line("int count = reader.ReadArrayHeader();");
@@ -212,7 +213,7 @@ internal sealed class SerializerEmitter
         Close();
 
         Line();
-        Line($"public static {type} Clone({type} value)");
+        Line($"public static {type} Clone({type} value, {Services} services)");
         Open();
         Line("if (value == null) { return null; }");
         if (element.CopiedByValue)
@@ -248,7 +249,7 @@ internal sealed class SerializerEmitter
         Close();
 
         Line();
-        Line($"public static {type} Read(ref {Reader} reader, {Options} options)");
+        Line($"public static {type} Read(ref {Reader} reader, {Options} options, {Services} services)");
         Open();
         Line("if (reader.TryReadNil()) { return null; }");
         Line("int count = reader.ReadArrayHeader();");
@@ -261,7 +262,7 @@ internal sealed class SerializerEmitter
         Close();
 
         Line();
-        Line($"public static {type} Clone({type} value)");
+        Line($"public static {type} Clone({type} value, {Services} services)");
         Open();
         Line("if (value == null) { return null; }");
         if (element.CopiedByValue)
@@ -293,14 +294,14 @@ internal sealed class SerializerEmitter
         Close();
 
         Line();
-        Line($"public static {type} Read(ref {Reader} reader, {Options} options)");
+        Line($"public static {type} Read(ref {Reader} reader, {Options} options, {Services} services)");
         Open();
         Line("if (reader.TryReadNil()) { return null; }");
         Line($"return {ReadValue(element)};");
         Close();
 
         Line();
-        Line($"public static {type} Clone({type} value)");
+        Line($"public static {type} Clone({type} value, {Services} services)");
         Open();
         Line("if (!value.HasValue) { return null; }");
         Line($"return {CloneValue(element, "value.Value")};");
@@ -316,7 +317,7 @@ internal sealed class SerializerEmitter
         Line($"    => writer.Write(value.{plan.ReferenceMember});");
 
         Line();
-        Line($"public static {type} Read(ref {Reader} reader, {Options} options)");
+        Line($"public static {type} Read(ref {Reader} reader, {Options} options, {Services} services)");
         Open();
         Line($"{type} value = default;");
         Line($"value.{plan.ReferenceMember} = reader.ReadString();");
@@ -324,7 +325,7 @@ internal sealed class SerializerEmitter
         Close();
 
         Line();
-        Line($"public static {type} Clone({type} value) => value;");
+        Line($"public static {type} Clone({type} value, {Services} services) => value;");
     }
 
     /// <summary>実装の選び分けは登録所の型名に任せる＝実装の一覧を焼き込まない</summary>
@@ -335,10 +336,10 @@ internal sealed class SerializerEmitter
         Line($"public static void Write(ref {Writer} writer, {type} value, {Options} options)");
         Line($"    => {Polymorphic}.Write(ref writer, value, options);");
         Line();
-        Line($"public static {type} Read(ref {Reader} reader, {Options} options)");
-        Line($"    => {Polymorphic}.Read<{type}>(ref reader, options);");
+        Line($"public static {type} Read(ref {Reader} reader, {Options} options, {Services} services)");
+        Line($"    => {Polymorphic}.Read<{type}>(ref reader, options, services);");
         Line();
-        Line($"public static {type} Clone({type} value) => {Polymorphic}.Clone(value);");
+        Line($"public static {type} Clone({type} value, {Services} services) => {Polymorphic}.Clone(value, services);");
     }
 
     private void EmitSerializer(TypePlan type)
@@ -359,17 +360,17 @@ internal sealed class SerializerEmitter
             : $"public object CreateUninitialized() => {NewUninitialized(plan)};");
         Line();
 
-        Line($"public void Read(ref {Reader} reader, object instance, {Options} options)");
+        Line($"public void Read(ref {Reader} reader, object instance, {Options} options, {Services} services)");
         Open();
         Line("if (reader.TryReadNil()) { return; }");
         if (plan.IsValueType)
         {
-            Line($"{plan.CodecName}.ReadInto(ref reader, ref {Unbox}<{clr}>(instance), options);");
+            Line($"{plan.CodecName}.ReadInto(ref reader, ref {Unbox}<{clr}>(instance), options, services);");
         }
         else
         {
             Line($"var target = ({clr})instance;");
-            Line($"{plan.CodecName}.ReadInto(ref reader, ref target, options);");
+            Line($"{plan.CodecName}.ReadInto(ref reader, ref target, options, services);");
         }
 
         Close();
@@ -439,19 +440,21 @@ internal sealed class SerializerEmitter
     private void EmitCopy(TypePlan type, bool deep)
     {
         string name = deep ? "CopyDeep" : "CopyShallow";
+        string parameter = deep ? $", {Services} services" : "";
+        string argument = deep ? ", services" : "";
         string clr = type.TypeExpression;
 
-        Line($"public void {name}(object destination, object source)");
+        Line($"public void {name}(object destination, object source{parameter})");
         Open();
         if (type.Value.IsValueType)
         {
-            Line($"{type.Value.CodecName}.{name}(ref {Unbox}<{clr}>(destination), in {Unbox}<{clr}>(source));");
+            Line($"{type.Value.CodecName}.{name}(ref {Unbox}<{clr}>(destination), in {Unbox}<{clr}>(source){argument});");
         }
         else
         {
             Line($"var target = ({clr})destination;");
             Line($"var origin = ({clr})source;");
-            Line($"{type.Value.CodecName}.{name}(ref target, in origin);");
+            Line($"{type.Value.CodecName}.{name}(ref target, in origin{argument});");
         }
 
         Close();
@@ -514,7 +517,7 @@ internal sealed class SerializerEmitter
         ValueKind.Primitive => $"reader.{plan.ReaderMethod}()",
         ValueKind.String => "reader.ReadString()",
         ValueKind.Enum => $"({plan.TypeExpression})reader.{plan.ReaderMethod}()",
-        _ => $"{plan.CodecName}.Read(ref reader, options)",
+        _ => $"{plan.CodecName}.Read(ref reader, options, services)",
     };
 
     private string CloneValue(ValuePlan plan, string value)
@@ -525,7 +528,7 @@ internal sealed class SerializerEmitter
         if (plan.Kind == ValueKind.Array && plan.Element!.CopiedByValue)
             return $"({value} == null ? null : ({plan.TypeExpression}){value}.Clone())";
 
-        return $"{plan.CodecName}.Clone({value})";
+        return $"{plan.CodecName}.Clone({value}, services)";
     }
 
     private static string UnderlyingOf(ValuePlan plan)
