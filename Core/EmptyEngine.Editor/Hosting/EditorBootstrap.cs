@@ -174,6 +174,7 @@ public static class EditorBootstrap
         services.AddSingleton<BuildViewModel>();
         services.AddSingleton<SourceAssetRefresher>();
         services.AddSingleton(_ => new InspectorRegistry(FindAnnotated<InspectorForAttribute>()));
+        services.AddSingleton(_ => new FieldEditorRegistry(FindAnnotated<FieldEditorForAttribute>()));
         services.AddSingleton(provider => EditorWebRunner.CreateSceneClient(
             provider.GetRequiredService<EditorViewModel>(), provider.GetRequiredService<EditorDispatcher>(),
             provider.GetRequiredService<IHierarchyBlobSerializer>(), provider.GetRequiredService<AssetCatalog>(),

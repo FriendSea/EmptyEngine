@@ -29,7 +29,7 @@ internal static class InstanceActivator
         ITypeSerializer serializer = TypeSerializers.For(source.GetType());
         object instance = serializer.Construct(services ?? NoServices.Instance);
         if (deep)
-            serializer.CopyDeep(instance, source);
+            serializer.CopyDeep(instance, source, services);
         else
             serializer.CopyShallow(instance, source);
         return instance;

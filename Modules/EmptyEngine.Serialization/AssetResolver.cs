@@ -94,7 +94,7 @@ public sealed class AssetResolver
     {
         try
         {
-            return AssetBlob.UpdateInto(target, _store, key, artifact);
+            return AssetBlob.UpdateInto(target, _store, key, artifact, _services);
         }
         catch (Exception e)
         {

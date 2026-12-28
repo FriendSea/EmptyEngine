@@ -17,7 +17,8 @@ public interface ITypeSerializer
     object CreateUninitialized();
 
     /// <summary>map の読み取りと <paramref name="instance"/> のメンバへの流し込み</summary>
-    void Read(ref MessagePackReader reader, object instance, MessagePackSerializerOptions options);
+    /// <param name="services">入れ子の実体の ctor 引数を解決するコンテナ。<c>null</c> なら引数なし ctor だけが通る。</param>
+    void Read(ref MessagePackReader reader, object instance, MessagePackSerializerOptions options, IServiceProvider? services);
 
     /// <summary>シリアライズ対象メンバの map としての書き出し</summary>
     void Write(ref MessagePackWriter writer, object instance, MessagePackSerializerOptions options);
@@ -29,7 +30,8 @@ public interface ITypeSerializer
     void CopyShallow(object destination, object source);
 
     /// <summary>シリアライズ対象メンバを、複製元から独立した値として複製する</summary>
-    void CopyDeep(object destination, object source);
+    /// <param name="services">入れ子の実体の ctor 引数を解決するコンテナ。<c>null</c> なら引数なし ctor だけが通る。</param>
+    void CopyDeep(object destination, object source, IServiceProvider? services);
 
     /// <summary>本体（<see cref="IAssetBinary"/> 型のメンバ）の数</summary>
     int BinaryCount => 0;
@@ -108,7 +110,7 @@ public static class TypeSerializers
         ITypeSerializer serializer = For(type);
         object instance = serializer.CreateUninitialized();
         var reader = new MessagePackReader(bytes);
-        serializer.Read(ref reader, instance, Options);
+        serializer.Read(ref reader, instance, Options, services: null);
         return instance;
     }
 

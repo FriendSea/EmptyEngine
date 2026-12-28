@@ -107,6 +107,26 @@
 
 例はBevyRuntimeSampleの[BevyTransformInspector.razor](../samples/BevyRuntimeSample/Editor/BevyTransformInspector.razor)を参照してください。
 
+### フィールドの型ごとの編集欄
+
+`[FieldEditorFor]`属性を付け、`FieldEditorBase`を継承したRazorコンポーネントは、指定した型のフィールドの編集欄になります（UnityのPropertyDrawerに相当します）。どのコンポーネントやアセットの中にあっても、配列の要素や入れ子でも使われます。対象は構造体・クラス・enum・`union`です。
+
+```razor
+@using EmptyEngine.Editor.ViewModels.Inspector
+@attribute [FieldEditorFor("MyGame.Range")]
+@inherits FieldEditorBase
+
+<div class="field">
+    <label class="field-name">@Field.Name</label>
+    <div class="field-value row-fields">
+        <FieldEditor Field="@(Field.Get("Min")!)" Compact="true" />
+        <FieldEditor Field="@(Field.Get("Max")!)" Compact="true" />
+    </div>
+</div>
+```
+
+メンバは`FieldEditor`に渡せば、既定の編集欄で描けます。見出しを変えるには`Label`を指定してください。`Field`自身を`FieldEditor`に渡すと、同じ編集欄がまた選ばれて終わらなくなります。
+
 ### targetsの宣言
 
 | 項目 | 内容 |

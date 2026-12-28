@@ -270,7 +270,7 @@ public static class SceneBlob
                     else if (TypeSerializers.Lookup(typeName) is { } serializer)
                     {
                         object instance = InstanceActivator.Construct(serializer, services);
-                        serializer.Read(ref reader, instance, Options);
+                        serializer.Read(ref reader, instance, Options, services);
                         component = instance;
                     }
                     else

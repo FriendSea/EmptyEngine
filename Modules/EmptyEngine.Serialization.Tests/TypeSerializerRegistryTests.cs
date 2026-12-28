@@ -117,7 +117,7 @@ public sealed class TypeSerializerRegistryTests
 
         public object CreateUninitialized() => RuntimeHelpers.GetUninitializedObject(typeof(ProbeComponent));
 
-        public void Read(ref MessagePackReader reader, object instance, MessagePackSerializerOptions options)
+        public void Read(ref MessagePackReader reader, object instance, MessagePackSerializerOptions options, IServiceProvider? services)
         {
             Reads++;
             var probe = (ProbeComponent)instance;
@@ -147,7 +147,7 @@ public sealed class TypeSerializerRegistryTests
         public void CopyShallow(object destination, object source)
             => ((ProbeComponent)destination).Value = ((ProbeComponent)source).Value;
 
-        public void CopyDeep(object destination, object source) => CopyShallow(destination, source);
+        public void CopyDeep(object destination, object source, IServiceProvider? services) => CopyShallow(destination, source);
     }
 
     private sealed class RenamedProbeSerializer : ITypeSerializer
@@ -160,7 +160,7 @@ public sealed class TypeSerializerRegistryTests
 
         public object CreateUninitialized() => new RenamedProbe();
 
-        public void Read(ref MessagePackReader reader, object instance, MessagePackSerializerOptions options)
+        public void Read(ref MessagePackReader reader, object instance, MessagePackSerializerOptions options, IServiceProvider? services)
             => reader.Skip();
 
         public void Write(ref MessagePackWriter writer, object instance, MessagePackSerializerOptions options)
@@ -172,7 +172,7 @@ public sealed class TypeSerializerRegistryTests
         {
         }
 
-        public void CopyDeep(object destination, object source)
+        public void CopyDeep(object destination, object source, IServiceProvider? services)
         {
         }
     }

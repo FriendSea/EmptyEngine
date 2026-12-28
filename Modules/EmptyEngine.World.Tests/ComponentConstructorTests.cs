@@ -1,4 +1,6 @@
 using EmptyEngine.ObjectModel;
+using EmptyEngine.Serialization;
+using EmptyEngine.Storage;
 using EmptyEngine.Tests;
 using Xunit;
 
@@ -83,6 +85,127 @@ public sealed class ComponentConstructorTests
         Assert.NotSame(Attached<CtorProbe>(world), copy.GetAttachable<CtorProbe>());
         Assert.True(copy.GetAttachable<CtorProbe>()!.CtorRan);
     }
+
+    [Fact]
+    public void Polymorphic_values_are_constructed_from_the_container_on_load_edit_and_copy()
+    {
+        var clock = new Clock();
+        var world = new SceneWorld(assetResolver: null, log: null, services: new Services(clock));
+        byte[] Scene(int value) => SceneWith(Component(new NestedHolder
+        {
+            Steps = [new InjectedGroup(new Clock()) { Steps = [new InjectedStep(new Clock()) { Value = value }] }],
+        }));
+
+        void Verify(IObject owner, int value)
+        {
+            var group = Assert.IsType<InjectedGroup>(Assert.Single(owner.GetAttachable<NestedHolder>()!.Steps));
+            Assert.Same(clock, group.Clock);
+            var step = Assert.IsType<InjectedStep>(Assert.Single(group.Steps));
+            Assert.Same(clock, step.Clock);
+            Assert.Equal(value, step.Value);
+        }
+
+        world.DeserializeSceneNow(Scene(1), isPlaying: true);
+        Verify(world.Roots[0], 1);
+
+        world.DeserializeSceneNow(Scene(2), isPlaying: true);
+        Verify(world.Roots[0], 2);
+
+        IObject copy = world.Instantiate(world.Roots[0]);
+        IObject copyOfCopy = world.Instantiate(copy);
+        Verify(copy, 2);
+        Verify(copyOfCopy, 2);
+        Assert.NotSame(
+            copy.GetAttachable<NestedHolder>()!.Steps[0], copyOfCopy.GetAttachable<NestedHolder>()!.Steps[0]);
+
+        // コードから直接作って差した値も、複製先のコンテナから組み直す。
+        copy.GetAttachable<NestedHolder>()!.Steps =
+            [new InjectedGroup(new Clock()) { Steps = [new InjectedStep(new Clock()) { Value = 4 }] }];
+        Verify(world.Instantiate(copy), 4);
+    }
+
+    [Fact]
+    public void Polymorphic_value_without_its_dependency_reports_its_type()
+    {
+        byte[] scene = SceneWith(Component(new NestedHolder { Steps = [new InjectedStep(new Clock())] }));
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => new SceneWorld().DeserializeSceneNow(scene, isPlaying: true));
+
+        Assert.Contains(typeof(InjectedStep).FullName!, error.Message);
+    }
+
+    [Fact]
+    public void Polymorphic_values_in_assets_are_constructed_on_load_and_update()
+    {
+        var clock = new Clock();
+        var services = new Services(clock);
+        using var store = AssetStorage.FromDirectory(Path.GetTempPath());
+        Stream Artifact(int value)
+        {
+            var stream = new MemoryStream();
+            AssetBlob.SerializeTo(stream, new NestedAsset { Step = new InjectedStep(new Clock()) { Value = value } });
+            stream.Position = 0;
+            return stream;
+        }
+
+        var asset = Assert.IsType<NestedAsset>(AssetBlob.Deserialize(store, "a", Artifact(1), services));
+        Assert.Same(clock, Assert.IsType<InjectedStep>(asset.Step).Clock);
+
+        Assert.True(AssetBlob.UpdateInto(asset, store, "a", Artifact(2), services));
+        var updated = Assert.IsType<InjectedStep>(asset.Step);
+        Assert.Same(clock, updated.Clock);
+        Assert.Equal(2, updated.Value);
+    }
+
+    [Fact]
+    public void Polymorphic_value_keeps_constructor_defaults_for_missing_keys()
+    {
+        byte[] wire = MessagePack.MessagePackSerializer.ConvertFromJson(
+            "{\"Steps\":[{\"" + typeof(DefaultedStep).FullName + "\":{}}]}");
+
+        var holder = (NestedHolder)TypeSerializers.Deserialize(typeof(NestedHolder), wire);
+
+        Assert.Equal(3, Assert.IsType<DefaultedStep>(Assert.Single(holder.Steps)).Value);
+    }
+}
+
+[Polymorphic]
+public interface INestedStep;
+
+public sealed class NestedHolder : IAttachable
+{
+    public INestedStep[] Steps { get; set; } = [];
+}
+
+[Asset]
+public sealed class NestedAsset
+{
+    public INestedStep? Step { get; set; }
+}
+
+public sealed class InjectedStep(Clock clock) : INestedStep
+{
+    private readonly Clock _clock = clock;
+
+    public Clock Clock => _clock;
+
+    public int Value { get; set; }
+}
+
+/// <summary>中にも依存を求める実装を持つ実装</summary>
+public sealed class InjectedGroup(Clock clock) : INestedStep
+{
+    private readonly Clock _clock = clock;
+
+    public Clock Clock => _clock;
+
+    public INestedStep[] Steps { get; set; } = [];
+}
+
+public sealed class DefaultedStep : INestedStep
+{
+    public int Value { get; set; } = 3;
 }
 
 /// <summary>ctor が走ったか（＋走った回数）を観測するコンポーネント</summary>
