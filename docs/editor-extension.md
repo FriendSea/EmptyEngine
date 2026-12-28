@@ -107,6 +107,26 @@ A Razor component with the `[InspectorFor]` attribute becomes the dedicated insp
 
 For an example, see BevyRuntimeSample's [BevyTransformInspector.razor](../samples/BevyRuntimeSample/Editor/BevyTransformInspector.razor).
 
+### Custom field editors
+
+A Razor component that has the `[FieldEditorFor]` attribute and inherits `FieldEditorBase` becomes the editor for fields of the specified type (the equivalent of Unity's PropertyDrawer). It is used wherever such a field appears, in any component or asset, including array elements and nested values. It can target structs, classes, enums, and `union`s.
+
+```razor
+@using EmptyEngine.Editor.ViewModels.Inspector
+@attribute [FieldEditorFor("MyGame.Range")]
+@inherits FieldEditorBase
+
+<div class="field">
+    <label class="field-name">@Field.Name</label>
+    <div class="field-value row-fields">
+        <FieldEditor Field="@(Field.Get("Min")!)" Compact="true" />
+        <FieldEditor Field="@(Field.Get("Max")!)" Compact="true" />
+    </div>
+</div>
+```
+
+Pass a member to `FieldEditor` to draw it with the default editor. Set `Label` to change its heading. Do not pass `Field` itself to `FieldEditor`: the same editor would be chosen again, endlessly.
+
 ### Targets declarations
 
 | Item | Description |

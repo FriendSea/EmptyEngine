@@ -2,14 +2,21 @@
 @inherits ObservingComponentBase
 @inject EditorViewModel Editor
 @inject AssetCatalog Catalog
+@inject FieldEditorRegistry FieldEditors
 @inject IJSRuntime JS
 @inject ILogger<FieldEditor> Logger
 @implements IAsyncDisposable
 
+@if (Custom is { } custom)
+{
+    <DynamicComponent Type="custom" Parameters="@(new Dictionary<string, object> { [nameof(Field)] = Field, [nameof(Compact)] = Compact })" />
+    return;
+}
+
 <div class="field @(Kind == EditorFieldKinds.Array || Kind == EditorFieldKinds.Union || (Kind == EditorFieldKinds.Group && !Field.IsInlineComposite) ? "field-block" : "") @(Compact ? "field-compact" : "")">
     <label class="field-name @(Field.AxisHint is { } axis ? $"axis axis-{axis}" : "") @(ScrubSensitivity is not null ? "scrub" : "")"
            title="@(ScrubSensitivity is not null ? "Drag to change the value" : null)"
-           @ref="_label">@Field.Name</label>
+           @ref="_label">@(Label ?? Field.Name)</label>
 
     @* 入力中の値が応答で巻き戻らないよう、フォーカス中は表示更新を抑制する。 *@
     <div class="field-value" @onfocusin="BeginInput" @onfocusout="EndInput">
@@ -119,7 +126,7 @@
             }
             foreach (FieldViewModel variant in Children)
             {
-                if (EditorFieldKinds.Of(variant) == EditorFieldKinds.Group)
+                if (EditorFieldKinds.Of(variant) == EditorFieldKinds.Group && FieldEditors.Resolve(variant.DeclaredType) is null)
                 {
                     if (variant.Children.Count > 0)
                     {
@@ -174,6 +181,9 @@
     /// <summary>横並びの組の一員として幅を詰めて描くか</summary>
     [Parameter] public bool Compact { get; set; }
 
+    /// <summary>見出し。省略時はフィールドの名前</summary>
+    [Parameter] public string? Label { get; set; }
+
     private FieldViewModel? _bound;
     private string _assetDropClass = string.Empty;
     private ElementReference _label;
@@ -189,6 +199,9 @@
     private IReadOnlyList<ObjectCandidate>? _objectCandidates;
 
     private string Kind => EditorFieldKinds.Of(Field);
+
+    /// <summary>この型に割り当てられた専用の編集欄</summary>
+    private Type? Custom => FieldEditors.Resolve(Field.DeclaredType);
 
     private string AssetPickerTitle =>
         Field.AssetTypeConstraintDisplay is { } type ? $"Type: {type}" : "Any asset";
@@ -221,7 +234,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_disposed || _scrubAttached || Field.IsReadOnly || (ScrubSensitivity is null && Kind != EditorFieldKinds.Color)) return;
+        if (_disposed || _scrubAttached || Custom is not null || Field.IsReadOnly || (ScrubSensitivity is null && Kind != EditorFieldKinds.Color)) return;
 
         _scrubAttached = true;
         IJSObjectReference module = await JS.InvokeAsync<IJSObjectReference>("import", "/_content/EmptyEngine.Editor/editor.js");
